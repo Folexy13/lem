@@ -1,0 +1,129 @@
+import React from 'react';
+
+type BadgeVariant = 'default' | 'success' | 'warning' | 'danger' | 'info' | 'primary';
+type BadgeSize = 'sm' | 'md' | 'lg';
+
+interface BadgeProps {
+  children: React.ReactNode;
+  variant?: BadgeVariant;
+  size?: BadgeSize;
+  className?: string;
+  dot?: boolean;
+}
+
+export const Badge: React.FC<BadgeProps> = ({
+  children,
+  variant = 'default',
+  size = 'md',
+  className = '',
+  dot = false
+}) => {
+  const variantClasses = {
+    default: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
+    success: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+    warning: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
+    danger: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+    info: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
+    primary: 'bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-400'
+  };
+
+  const sizeClasses = {
+    sm: 'px-2 py-0.5 text-xs',
+    md: 'px-2.5 py-1 text-sm',
+    lg: 'px-3 py-1.5 text-base'
+  };
+
+  const dotColors = {
+    default: 'bg-gray-400',
+    success: 'bg-green-400',
+    warning: 'bg-yellow-400',
+    danger: 'bg-red-400',
+    info: 'bg-blue-400',
+    primary: 'bg-primary-400'
+  };
+
+  return (
+    <span
+      className={`
+        inline-flex items-center font-medium rounded-full
+        ${variantClasses[variant]}
+        ${sizeClasses[size]}
+        ${className}
+      `}
+    >
+      {dot && (
+        <span className={`-ml-0.5 mr-1.5 h-2 w-2 rounded-full ${dotColors[variant]}`} />
+      )}
+      {children}
+    </span>
+  );
+};
+
+interface StatusBadgeProps {
+  status: 'active' | 'inactive' | 'pending' | 'approved' | 'rejected' | 'suspended' | 'draft' | 'published';
+  size?: BadgeSize;
+}
+
+export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md' }) => {
+  const statusConfig = {
+    active: { variant: 'success' as BadgeVariant, label: 'Active', dot: true },
+    inactive: { variant: 'default' as BadgeVariant, label: 'Inactive', dot: true },
+    pending: { variant: 'warning' as BadgeVariant, label: 'Pending', dot: true },
+    approved: { variant: 'success' as BadgeVariant, label: 'Approved', dot: false },
+    rejected: { variant: 'danger' as BadgeVariant, label: 'Rejected', dot: false },
+    suspended: { variant: 'danger' as BadgeVariant, label: 'Suspended', dot: true },
+    draft: { variant: 'default' as BadgeVariant, label: 'Draft', dot: false },
+    published: { variant: 'success' as BadgeVariant, label: 'Published', dot: false }
+  };
+
+  const config = statusConfig[status];
+
+  return (
+    <Badge variant={config.variant} size={size} dot={config.dot}>
+      {config.label}
+    </Badge>
+  );
+};
+
+interface UserRoleBadgeProps {
+  role: 'admin' | 'tutor' | 'student';
+  size?: BadgeSize;
+}
+
+export const UserRoleBadge: React.FC<UserRoleBadgeProps> = ({ role, size = 'md' }) => {
+  const roleConfig = {
+    admin: { variant: 'danger' as BadgeVariant, label: 'Admin', icon: '👑' },
+    tutor: { variant: 'primary' as BadgeVariant, label: 'Tutor', icon: '👨‍🏫' },
+    student: { variant: 'info' as BadgeVariant, label: 'Student', icon: '👨‍🎓' }
+  };
+
+  const config = roleConfig[role];
+
+  return (
+    <Badge variant={config.variant} size={size}>
+      <span className="mr-1">{config.icon}</span>
+      {config.label}
+    </Badge>
+  );
+};
+
+interface CourseBadgeProps {
+  type: 'free' | 'paid' | 'hybrid';
+  size?: BadgeSize;
+}
+
+export const CourseBadge: React.FC<CourseBadgeProps> = ({ type, size = 'md' }) => {
+  const typeConfig = {
+    free: { variant: 'success' as BadgeVariant, label: 'Free' },
+    paid: { variant: 'primary' as BadgeVariant, label: 'Paid' },
+    hybrid: { variant: 'warning' as BadgeVariant, label: 'Hybrid' }
+  };
+
+  const config = typeConfig[type];
+
+  return (
+    <Badge variant={config.variant} size={size}>
+      {config.label}
+    </Badge>
+  );
+};
