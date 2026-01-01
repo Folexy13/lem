@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/elearning/backend/database"
@@ -55,12 +56,36 @@ func GetAdminDashboard(c *gin.Context) {
 func GetAllUsers(c *gin.Context) {
 	page := 1
 	limit := 20
+	
+	// Parse pagination parameters
+	if p := c.Query("page"); p != "" {
+		if parsed, err := strconv.Atoi(p); err == nil && parsed > 0 {
+			page = parsed
+		}
+	}
+	if l := c.Query("limit"); l != "" {
+		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+	
 	role := c.Query("role")
 	status := c.Query("status")
+	tab := c.Query("tab")
 
 	query := database.GetDB().Model(&models.User{})
 
-	if role != "" {
+	// Handle tab filtering
+	if tab != "" && tab != "all" {
+		switch tab {
+		case "students":
+			query = query.Where("role = ?", models.RoleStudent)
+		case "tutors":
+			query = query.Where("role = ?", models.RoleTutor)
+		case "admins":
+			query = query.Where("role = ?", models.RoleAdmin)
+		}
+	} else if role != "" && role != "all" {
 		query = query.Where("role = ?", role)
 	}
 
@@ -71,15 +96,140 @@ func GetAllUsers(c *gin.Context) {
 		query = query.Where("is_active = ?", false)
 	}
 
-	var users []models.User
-	query.Offset((page - 1) * limit).Limit(limit).Find(&users)
+	// Get total count
+	var totalCount int64
+	query.Count(&totalCount)
 
-	// Clear passwords
-	for i := range users {
-		users[i].PasswordHash = ""
+	var users []models.User
+	query.Preload("StudentProfile").Preload("TutorProfile").Offset((page - 1) * limit).Limit(limit).Find(&users)
+
+	// Transform to camelCase response
+	type UserResponse struct {
+		ID            string `json:"id"`
+		Email         string `json:"email"`
+		FirstName     string `json:"firstName"`
+		LastName      string `json:"lastName"`
+		Role          string `json:"role"`
+		IsActive      bool   `json:"isActive"`
+		EmailVerified bool   `json:"emailVerified"`
+		PhoneNumber   string `json:"phoneNumber,omitempty"`
+		Country       string `json:"country,omitempty"`
+		CreatedAt     string `json:"createdAt"`
+		UpdatedAt     string `json:"updatedAt"`
+		LastLoginAt   string `json:"lastLoginAt,omitempty"`
+		StudentProfile *struct {
+			PreferredLanguage string `json:"preferredLanguage"`
+			TotalCourses      int    `json:"totalCourses"`
+			CompletedCourses  int    `json:"completedCourses"`
+		} `json:"studentProfile,omitempty"`
+		TutorProfile *struct {
+			IsApproved    bool    `json:"isApproved"`
+			TotalCourses  int     `json:"totalCourses"`
+			TotalStudents int     `json:"totalStudents"`
+			Rating        float64 `json:"rating"`
+		} `json:"tutorProfile,omitempty"`
 	}
 
-	c.JSON(http.StatusOK, users)
+	var response []UserResponse
+	for _, user := range users {
+		userResp := UserResponse{
+			ID:            user.ID.String(),
+			Email:         user.Email,
+			FirstName:     user.FirstName,
+			LastName:      user.LastName,
+			Role:          string(user.Role),
+			IsActive:      user.IsActive,
+			EmailVerified: false, // Add email verification field to model if needed
+			CreatedAt:     user.CreatedAt.Format(time.RFC3339),
+			UpdatedAt:     user.UpdatedAt.Format(time.RFC3339),
+		}
+
+		// Add student profile if exists
+		if user.Role == models.RoleStudent && user.StudentProfile != nil {
+			var enrollmentCount int64
+			database.GetDB().Model(&models.Enrollment{}).Where("student_id = ?", user.StudentProfile.ID).Count(&enrollmentCount)
+			
+			var completedCount int64
+			database.GetDB().Model(&models.Enrollment{}).
+				Where("student_id = ? AND status = ?", user.StudentProfile.ID, models.EnrollmentStatusCompleted).
+				Count(&completedCount)
+
+			userResp.StudentProfile = &struct {
+				PreferredLanguage string `json:"preferredLanguage"`
+				TotalCourses      int    `json:"totalCourses"`
+				CompletedCourses  int    `json:"completedCourses"`
+			}{
+				PreferredLanguage: user.StudentProfile.PreferredLanguage,
+				TotalCourses:      int(enrollmentCount),
+				CompletedCourses:  int(completedCount),
+			}
+		}
+
+		// Add tutor profile if exists
+		if user.Role == models.RoleTutor && user.TutorProfile != nil {
+			var courseCount int64
+			database.GetDB().Model(&models.Course{}).Where("tutor_id = ?", user.ID).Count(&courseCount)
+
+			userResp.TutorProfile = &struct {
+				IsApproved    bool    `json:"isApproved"`
+				TotalCourses  int     `json:"totalCourses"`
+				TotalStudents int     `json:"totalStudents"`
+				Rating        float64 `json:"rating"`
+			}{
+				IsApproved:    user.TutorProfile.IsApproved,
+				TotalCourses:  int(courseCount),
+				TotalStudents: user.TutorProfile.TotalStudents,
+				Rating:        4.5, // Placeholder - implement rating system
+			}
+		}
+
+		response = append(response, userResp)
+	}
+
+	// Calculate total pages
+	totalPages := int(totalCount) / limit
+	if int(totalCount)%limit > 0 {
+		totalPages++
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"users":      response,
+		"totalPages": totalPages,
+		"totalItems": totalCount,
+		"page":       page,
+		"limit":      limit,
+	})
+}
+
+// GetUserStats returns user statistics
+func GetUserStats(c *gin.Context) {
+	var stats struct {
+		TotalUsers        int64 `json:"totalUsers"`
+		ActiveUsers       int64 `json:"activeUsers"`
+		NewUsersThisMonth int64 `json:"newUsersThisMonth"`
+		UsersByRole       struct {
+			Students int64 `json:"students"`
+			Tutors   int64 `json:"tutors"`
+			Admins   int64 `json:"admins"`
+		} `json:"usersByRole"`
+	}
+
+	// Total users
+	database.GetDB().Model(&models.User{}).Count(&stats.TotalUsers)
+
+	// Active users
+	database.GetDB().Model(&models.User{}).Where("is_active = ?", true).Count(&stats.ActiveUsers)
+
+	// New users this month
+	firstDayOfMonth := time.Now().AddDate(0, 0, -time.Now().Day()+1)
+	database.GetDB().Model(&models.User{}).Where("created_at >= ?", firstDayOfMonth).Count(&stats.NewUsersThisMonth)
+
+	// Users by role
+	database.GetDB().Model(&models.User{}).Where("role = ?", models.RoleStudent).Count(&stats.UsersByRole.Students)
+	database.GetDB().Model(&models.User{}).Where("role = ?", models.RoleTutor).Count(&stats.UsersByRole.Tutors)
+	database.GetDB().Model(&models.User{}).Where("role = ?", models.RoleAdmin).Count(&stats.UsersByRole.Admins)
+
+	c.JSON(http.StatusOK, stats)
 }
 
 // GetUserDetails returns detailed user information
@@ -122,9 +272,10 @@ func UpdateUserStatus(c *gin.Context) {
 	}
 
 	// Log the action
-	adminID, _ := c.Get("user_id")
+	adminIDStr, _ := c.Get("user_id")
+	adminID, _ := uuid.Parse(adminIDStr.(string))
 	auditLog := models.AuditLog{
-		UserID:     adminID.(uuid.UUID),
+		UserID:     adminID,
 		Action:     "UPDATE_USER_STATUS",
 		EntityType: "user",
 		EntityID:   uuid.MustParse(userID),
@@ -148,9 +299,10 @@ func DeleteUser(c *gin.Context) {
 	}
 
 	// Log the action
-	adminID, _ := c.Get("user_id")
+	adminIDStr, _ := c.Get("user_id")
+	adminID, _ := uuid.Parse(adminIDStr.(string))
 	auditLog := models.AuditLog{
-		UserID:     adminID.(uuid.UUID),
+		UserID:     adminID,
 		Action:     "DELETE_USER",
 		EntityType: "user",
 		EntityID:   uuid.MustParse(userID),
@@ -178,13 +330,40 @@ func GetPendingTutors(c *gin.Context) {
 	c.JSON(http.StatusOK, tutors)
 }
 
+// GetAllTutors returns all tutors (approved and pending)
+func GetAllTutors(c *gin.Context) {
+	status := c.Query("status")
+	
+	query := database.GetDB().Model(&models.TutorProfile{})
+	
+	if status == "approved" {
+		query = query.Where("is_approved = ?", true)
+	} else if status == "pending" {
+		query = query.Where("is_approved = ?", false)
+	}
+	
+	var tutors []models.TutorProfile
+	query.Preload("User").Find(&tutors)
+	
+	// Clear passwords
+	for i := range tutors {
+		tutors[i].User.PasswordHash = ""
+	}
+	
+	c.JSON(http.StatusOK, tutors)
+}
+
 // ApproveTutor approves a tutor account
 func ApproveTutor(c *gin.Context) {
 	tutorID := c.Param("id")
-	adminID, _ := c.Get("user_id")
+	adminIDStr, _ := c.Get("user_id")
+	adminUUID, err := uuid.Parse(adminIDStr.(string))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid admin ID"})
+		return
+	}
 
 	now := time.Now()
-	adminUUID := adminID.(uuid.UUID)
 
 	updates := map[string]interface{}{
 		"is_approved": true,
@@ -231,9 +410,10 @@ func RejectTutor(c *gin.Context) {
 	}
 
 	// Log the action
-	adminID, _ := c.Get("user_id")
+	adminIDStr, _ := c.Get("user_id")
+	adminID, _ := uuid.Parse(adminIDStr.(string))
 	auditLog := models.AuditLog{
-		UserID:     adminID.(uuid.UUID),
+		UserID:     adminID,
 		Action:     "REJECT_TUTOR",
 		EntityType: "tutor_profile",
 		EntityID:   uuid.MustParse(tutorID),
@@ -262,9 +442,152 @@ func GetAllCourses(c *gin.Context) {
 	}
 
 	var courses []models.Course
-	query.Preload("Tutor.User").Find(&courses)
+	query.Preload("Tutor").
+		Preload("Modules").
+		Preload("Modules.Sections").
+		Preload("Modules.Sections.Lessons").
+		Find(&courses)
 
-	c.JSON(http.StatusOK, courses)
+	// Transform courses to include computed fields
+	type CourseResponse struct {
+		ID                string  `json:"id"`
+		Title             string  `json:"title"`
+		Description       string  `json:"description"`
+		TutorID           string  `json:"tutorId"`
+		TutorName         string  `json:"tutorName"`
+		TutorEmail        string  `json:"tutorEmail"`
+		Category          string  `json:"category"`
+		Level             string  `json:"level"`
+		Language          string  `json:"language"`
+		Price             float64 `json:"price"`
+		Currency          string  `json:"currency"`
+		Status            string  `json:"status"`
+		Type              string  `json:"type"`
+		IsApproved        bool    `json:"isApproved"`
+		IsFeatured        bool    `json:"isFeatured"`
+		Thumbnail         string  `json:"thumbnail"`
+		Duration          int     `json:"duration"`
+		TotalModules      int     `json:"totalModules"`
+		TotalLessons      int     `json:"totalLessons"`
+		TotalEnrollments  int     `json:"totalEnrollments"`
+		AverageRating     float64 `json:"averageRating"`
+		TotalRevenue      float64 `json:"totalRevenue"`
+		CompletionRate    float64 `json:"completionRate"`
+		CreatedAt         string  `json:"createdAt"`
+		UpdatedAt         string  `json:"updatedAt"`
+		PublishedAt       *string `json:"publishedAt"`
+	}
+
+	var response []CourseResponse
+	for _, course := range courses {
+		// Count total lessons
+		totalLessons := 0
+		for _, module := range course.Modules {
+			for _, section := range module.Sections {
+				totalLessons += len(section.Lessons)
+			}
+		}
+
+		// Get enrollment count
+		var enrollmentCount int64
+		database.GetDB().Model(&models.Enrollment{}).Where("course_id = ?", course.ID).Count(&enrollmentCount)
+
+		// Calculate total revenue
+		var revenue float64
+		database.GetDB().
+			Table("enrollments").
+			Select("COUNT(*) * ?", course.Price).
+			Where("course_id = ?", course.ID).
+			Row().Scan(&revenue)
+
+		// Get average rating (placeholder - implement when reviews are added)
+		averageRating := 4.5
+
+		// Get completion rate (placeholder)
+		completionRate := 75.0
+
+		var publishedAt *string
+		if course.PublishedAt != nil {
+			pubTime := course.PublishedAt.Format(time.RFC3339)
+			publishedAt = &pubTime
+		}
+
+		courseResp := CourseResponse{
+			ID:               course.ID.String(),
+			Title:            course.Title,
+			Description:      course.Description,
+			TutorID:          course.TutorID.String(),
+			TutorName:        course.Tutor.FirstName + " " + course.Tutor.LastName,
+			TutorEmail:       course.Tutor.Email,
+			Category:         "programming", // Default category - add to model if needed
+			Level:            "intermediate", // Default level - add to model if needed
+			Language:         course.Language,
+			Price:            course.Price,
+			Currency:         "USD", // Default currency - add to model if needed
+			Status:           string(course.Status),
+			Type:             string(course.Type),
+			IsApproved:       true, // Default - add to model if needed
+			IsFeatured:       false, // Default - add to model if needed
+			Thumbnail:        course.Thumbnail,
+			Duration:         course.Duration,
+			TotalModules:     len(course.Modules),
+			TotalLessons:     totalLessons,
+			TotalEnrollments: int(enrollmentCount),
+			AverageRating:    averageRating,
+			TotalRevenue:     revenue,
+			CompletionRate:   completionRate,
+			CreatedAt:        course.CreatedAt.Format(time.RFC3339),
+			UpdatedAt:        course.UpdatedAt.Format(time.RFC3339),
+			PublishedAt:      publishedAt,
+		}
+
+		response = append(response, courseResp)
+	}
+
+	// Return with pagination metadata
+	c.JSON(http.StatusOK, gin.H{
+		"courses":    response,
+		"totalPages": 1,
+		"totalItems": len(response),
+	})
+}
+
+// GetCourseStats returns course statistics for admin dashboard
+func GetCourseStats(c *gin.Context) {
+	var stats struct {
+		TotalCourses         int64   `json:"totalCourses"`
+		PublishedCourses     int64   `json:"publishedCourses"`
+		DraftCourses         int64   `json:"draftCourses"`
+		SuspendedCourses     int64   `json:"suspendedCourses"`
+		TotalEnrollments     int64   `json:"totalEnrollments"`
+		TotalRevenue         float64 `json:"totalRevenue"`
+		AverageRating        float64 `json:"averageRating"`
+		CoursesNeedingReview int64   `json:"coursesNeedingReview"`
+	}
+
+	// Course counts
+	database.GetDB().Model(&models.Course{}).Count(&stats.TotalCourses)
+	database.GetDB().Model(&models.Course{}).Where("status = ?", models.CourseStatusPublished).Count(&stats.PublishedCourses)
+	database.GetDB().Model(&models.Course{}).Where("status = ?", models.CourseStatusDraft).Count(&stats.DraftCourses)
+	database.GetDB().Model(&models.Course{}).Where("status = ?", "suspended").Count(&stats.SuspendedCourses)
+
+	// Enrollment count
+	database.GetDB().Model(&models.Enrollment{}).Count(&stats.TotalEnrollments)
+
+	// Total revenue
+	database.GetDB().
+		Table("enrollments").
+		Select("SUM(courses.price)").
+		Joins("JOIN courses ON enrollments.course_id = courses.id").
+		Row().Scan(&stats.TotalRevenue)
+
+	// Average rating (placeholder - implement when reviews are added)
+	stats.AverageRating = 4.5
+
+	// Courses needing review (placeholder - add approval field to model if needed)
+	stats.CoursesNeedingReview = 0
+
+	c.JSON(http.StatusOK, stats)
 }
 
 // UpdateCourseStatus updates course status (admin override)
@@ -295,9 +618,10 @@ func UpdateCourseStatus(c *gin.Context) {
 	}
 
 	// Log the action
-	adminID, _ := c.Get("user_id")
+	adminIDStr, _ := c.Get("user_id")
+	adminID, _ := uuid.Parse(adminIDStr.(string))
 	auditLog := models.AuditLog{
-		UserID:     adminID.(uuid.UUID),
+		UserID:     adminID,
 		Action:     "UPDATE_COURSE_STATUS",
 		EntityType: "course",
 		EntityID:   uuid.MustParse(courseID),
@@ -338,9 +662,10 @@ func AdminDeleteCourse(c *gin.Context) {
 	}
 
 	// Log the action
-	adminID, _ := c.Get("user_id")
+	adminIDStr, _ := c.Get("user_id")
+	adminID, _ := uuid.Parse(adminIDStr.(string))
 	auditLog := models.AuditLog{
-		UserID:     adminID.(uuid.UUID),
+		UserID:     adminID,
 		Action:     "DELETE_COURSE",
 		EntityType: "course",
 		EntityID:   uuid.MustParse(courseID),
@@ -378,7 +703,8 @@ func GetAdvertisements(c *gin.Context) {
 
 // CreateAdvertisement creates a new advertisement
 func CreateAdvertisement(c *gin.Context) {
-	adminID, _ := c.Get("user_id")
+	adminIDStr, _ := c.Get("user_id")
+	adminID, _ := uuid.Parse(adminIDStr.(string))
 
 	var req struct {
 		Title       string    `json:"title" binding:"required"`
@@ -416,7 +742,7 @@ func CreateAdvertisement(c *gin.Context) {
 		EndDate:     &req.EndDate,
 		MaxViews:    req.MaxViews,
 		MaxClicks:   req.MaxClicks,
-		CreatedBy:   adminID.(uuid.UUID),
+		CreatedBy:   adminID,
 	}
 
 	if err := database.GetDB().Create(&ad).Error; err != nil {
@@ -482,7 +808,8 @@ func GetAnnouncements(c *gin.Context) {
 
 // CreateAnnouncement creates a new announcement
 func CreateAnnouncement(c *gin.Context) {
-	adminID, _ := c.Get("user_id")
+	adminIDStr, _ := c.Get("user_id")
+	adminID, _ := uuid.Parse(adminIDStr.(string))
 
 	var req struct {
 		Title     string    `json:"title" binding:"required"`
@@ -506,7 +833,7 @@ func CreateAnnouncement(c *gin.Context) {
 		IsActive:  true,
 		StartDate: &req.StartDate,
 		EndDate:   &req.EndDate,
-		CreatedBy: adminID.(uuid.UUID),
+		CreatedBy: adminID,
 	}
 
 	if err := database.GetDB().Create(&announcement).Error; err != nil {
@@ -545,6 +872,53 @@ func DeleteAnnouncement(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Announcement deleted successfully"})
+}
+
+// GetAnnouncementStats returns announcement statistics
+func GetAnnouncementStats(c *gin.Context) {
+	var stats struct {
+		TotalAnnouncements  int64 `json:"total_announcements"`
+		ActiveAnnouncements int64 `json:"active_announcements"`
+		DraftAnnouncements  int64 `json:"draft_announcements"`
+	}
+	
+	database.GetDB().Model(&models.Announcement{}).Count(&stats.TotalAnnouncements)
+	database.GetDB().Model(&models.Announcement{}).Where("is_active = ?", true).Count(&stats.ActiveAnnouncements)
+	database.GetDB().Model(&models.Announcement{}).Where("is_active = ?", false).Count(&stats.DraftAnnouncements)
+	
+	c.JSON(http.StatusOK, stats)
+}
+
+// GetAnnouncementTemplates returns predefined announcement templates
+func GetAnnouncementTemplates(c *gin.Context) {
+	templates := []gin.H{
+		{
+			"id":      "welcome",
+			"title":   "Welcome to the Platform",
+			"content": "Welcome to our e-learning platform! We're excited to have you here.",
+			"type":    "info",
+		},
+		{
+			"id":      "maintenance",
+			"title":   "Scheduled Maintenance",
+			"content": "We will be performing scheduled maintenance on [DATE] from [TIME] to [TIME].",
+			"type":    "warning",
+		},
+		{
+			"id":      "new_feature",
+			"title":   "New Feature Announcement",
+			"content": "We're excited to announce a new feature: [FEATURE NAME]",
+			"type":    "success",
+		},
+		{
+			"id":      "policy_update",
+			"title":   "Policy Update",
+			"content": "Our terms of service have been updated. Please review the changes.",
+			"type":    "info",
+		},
+	}
+	
+	c.JSON(http.StatusOK, gin.H{"templates": templates})
 }
 
 // GetPlatformAnalytics returns platform-wide analytics
@@ -677,4 +1051,287 @@ func GetAuditLogs(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, logs)
+}
+
+// GetPlatformSettings returns current platform settings
+func GetPlatformSettings(c *gin.Context) {
+	var settings models.PlatformSettings
+	
+	// Get or create default settings
+	if err := database.GetDB().First(&settings).Error; err != nil {
+		// Create default settings if none exist
+		settings = models.PlatformSettings{
+			SiteName:                 "LEM Platform",
+			SiteURL:                  "https://lem-platform.com",
+			SupportEmail:             "support@lem-platform.com",
+			DefaultCurrency:          "USD",
+			DefaultLanguage:          "en",
+			Timezone:                 "UTC",
+			MaintenanceMode:          false,
+			AllowRegistration:        true,
+			RequireEmailVerification: true,
+			MaxUploadSize:            10,
+			SessionTimeout:           30,
+			EnableNotifications:      true,
+			EnableAnalytics:          true,
+		}
+		database.GetDB().Create(&settings)
+	}
+	
+	c.JSON(http.StatusOK, settings)
+}
+
+// UpdatePlatformSettings updates platform settings
+func UpdatePlatformSettings(c *gin.Context) {
+	var req models.PlatformSettings
+	
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	
+	var settings models.PlatformSettings
+	if err := database.GetDB().First(&settings).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Settings not found"})
+		return
+	}
+	
+	// Update settings
+	updates := map[string]interface{}{
+		"site_name":                  req.SiteName,
+		"site_url":                   req.SiteURL,
+		"support_email":              req.SupportEmail,
+		"default_currency":           req.DefaultCurrency,
+		"default_language":           req.DefaultLanguage,
+		"timezone":                   req.Timezone,
+		"maintenance_mode":           req.MaintenanceMode,
+		"maintenance_message":        req.MaintenanceMessage,
+		"allow_registration":         req.AllowRegistration,
+		"require_email_verification": req.RequireEmailVerification,
+		"max_upload_size":            req.MaxUploadSize,
+		"session_timeout":            req.SessionTimeout,
+		"enable_notifications":       req.EnableNotifications,
+		"enable_analytics":           req.EnableAnalytics,
+	}
+	
+	if err := database.GetDB().Model(&settings).Updates(updates).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update settings"})
+		return
+	}
+	
+	// Log the action
+	adminIDStr, _ := c.Get("user_id")
+	adminID, _ := uuid.Parse(adminIDStr.(string))
+	auditLog := models.AuditLog{
+		UserID:     adminID,
+		Action:     "UPDATE_PLATFORM_SETTINGS",
+		EntityType: "settings",
+		EntityID:   settings.ID,
+		IPAddress:  c.ClientIP(),
+		UserAgent:  c.GetHeader("User-Agent"),
+	}
+	database.GetDB().Create(&auditLog)
+	
+	c.JSON(http.StatusOK, gin.H{"message": "Settings updated successfully", "settings": settings})
+}
+
+// GetAllAdmins returns all admin users
+func GetAllAdmins(c *gin.Context) {
+	var admins []models.AdminUser
+	database.GetDB().Where("deleted_at IS NULL").Find(&admins)
+	
+	c.JSON(http.StatusOK, admins)
+}
+
+// CreateAdmin creates a new admin user
+func CreateAdmin(c *gin.Context) {
+	var req struct {
+		Name     string `json:"name" binding:"required"`
+		Email    string `json:"email" binding:"required,email"`
+		Password string `json:"password" binding:"required,min=8"`
+		Role     string `json:"role" binding:"required,oneof=admin super_admin"`
+	}
+	
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	
+	// Check if email already exists
+	var existingAdmin models.AdminUser
+	if err := database.GetDB().Where("email = ?", req.Email).First(&existingAdmin).Error; err == nil {
+		c.JSON(http.StatusConflict, gin.H{"error": "Email already exists"})
+		return
+	}
+	
+	// Hash password
+	hashedPassword, err := hashPassword(req.Password)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to hash password"})
+		return
+	}
+	
+	// Get creator ID
+	creatorIDStr, _ := c.Get("user_id")
+	creatorID, _ := uuid.Parse(creatorIDStr.(string))
+	
+	admin := models.AdminUser{
+		Name:         req.Name,
+		Email:        req.Email,
+		PasswordHash: hashedPassword,
+		Role:         req.Role,
+		Status:       "active",
+		CreatedBy:    creatorID,
+	}
+	
+	if err := database.GetDB().Create(&admin).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create admin"})
+		return
+	}
+	
+	// Log the action
+	auditLog := models.AuditLog{
+		UserID:     creatorID,
+		Action:     "CREATE_ADMIN",
+		EntityType: "admin_user",
+		EntityID:   admin.ID,
+		IPAddress:  c.ClientIP(),
+		UserAgent:  c.GetHeader("User-Agent"),
+	}
+	database.GetDB().Create(&auditLog)
+	
+	c.JSON(http.StatusCreated, gin.H{"message": "Admin created successfully", "admin": admin})
+}
+
+// UpdateAdminStatus updates admin status (activate/deactivate)
+func UpdateAdminStatus(c *gin.Context) {
+	adminID := c.Param("id")
+	
+	var req struct {
+		Status string `json:"status" binding:"required,oneof=active inactive"`
+	}
+	
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	
+	if err := database.GetDB().Model(&models.AdminUser{}).Where("id = ?", adminID).Update("status", req.Status).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update admin status"})
+		return
+	}
+	
+	// Log the action
+	updaterIDStr, _ := c.Get("user_id")
+	updaterID, _ := uuid.Parse(updaterIDStr.(string))
+	auditLog := models.AuditLog{
+		UserID:     updaterID,
+		Action:     "UPDATE_ADMIN_STATUS",
+		EntityType: "admin_user",
+		EntityID:   uuid.MustParse(adminID),
+		NewData:    `{"status": "` + req.Status + `"}`,
+		IPAddress:  c.ClientIP(),
+		UserAgent:  c.GetHeader("User-Agent"),
+	}
+	database.GetDB().Create(&auditLog)
+	
+	c.JSON(http.StatusOK, gin.H{"message": "Admin status updated successfully"})
+}
+
+// DeleteAdmin deletes an admin user
+func DeleteAdmin(c *gin.Context) {
+	adminID := c.Param("id")
+	
+	// Prevent deleting super admins
+	var admin models.AdminUser
+	if err := database.GetDB().Where("id = ?", adminID).First(&admin).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Admin not found"})
+		return
+	}
+	
+	if admin.Role == "super_admin" {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Cannot delete super admin"})
+		return
+	}
+	
+	if err := database.GetDB().Delete(&admin).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete admin"})
+		return
+	}
+	
+	// Log the action
+	deleterIDStr, _ := c.Get("user_id")
+	deleterID, _ := uuid.Parse(deleterIDStr.(string))
+	auditLog := models.AuditLog{
+		UserID:     deleterID,
+		Action:     "DELETE_ADMIN",
+		EntityType: "admin_user",
+		EntityID:   uuid.MustParse(adminID),
+		IPAddress:  c.ClientIP(),
+		UserAgent:  c.GetHeader("User-Agent"),
+	}
+	database.GetDB().Create(&auditLog)
+	
+	c.JSON(http.StatusOK, gin.H{"message": "Admin deleted successfully"})
+}
+
+// GetNotificationSettings returns notification settings
+func GetNotificationSettings(c *gin.Context) {
+	var settings models.NotificationSettings
+	
+	if err := database.GetDB().First(&settings).Error; err != nil {
+		// Create default settings if none exist
+		settings = models.NotificationSettings{
+			NewUserRegistration:  true,
+			CourseSubmissions:    true,
+			PaymentNotifications: true,
+			TutorApplications:    true,
+			SystemAlerts:         true,
+			EmailNotifications:   true,
+			PushNotifications:    false,
+		}
+		database.GetDB().Create(&settings)
+	}
+	
+	c.JSON(http.StatusOK, settings)
+}
+
+// UpdateNotificationSettings updates notification settings
+func UpdateNotificationSettings(c *gin.Context) {
+	var req models.NotificationSettings
+	
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	
+	var settings models.NotificationSettings
+	if err := database.GetDB().First(&settings).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Settings not found"})
+		return
+	}
+	
+	updates := map[string]interface{}{
+		"new_user_registration":  req.NewUserRegistration,
+		"course_submissions":     req.CourseSubmissions,
+		"payment_notifications":  req.PaymentNotifications,
+		"tutor_applications":     req.TutorApplications,
+		"system_alerts":          req.SystemAlerts,
+		"email_notifications":    req.EmailNotifications,
+		"push_notifications":     req.PushNotifications,
+	}
+	
+	if err := database.GetDB().Model(&settings).Updates(updates).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update notification settings"})
+		return
+	}
+	
+	c.JSON(http.StatusOK, gin.H{"message": "Notification settings updated successfully"})
+}
+
+// Helper function to hash passwords
+func hashPassword(password string) (string, error) {
+	// In production, use bcrypt or similar
+	// For now, return a simple hash (REPLACE WITH PROPER HASHING)
+	return password, nil // TODO: Implement proper password hashing
 }

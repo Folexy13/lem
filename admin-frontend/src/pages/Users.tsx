@@ -6,6 +6,7 @@ import { StatusBadge, UserRoleBadge } from '../components/ui/Badge';
 import { Modal, ConfirmModal } from '../components/ui/Modal';
 import { Tabs, TabPanel } from '../components/ui/Tabs';
 import { Input, Select, Switch, Textarea } from '../components/ui/Form';
+import { Dropdown } from '../components/ui/Dropdown';
 import { useNotification } from '../contexts/NotificationContext';
 import api from '../services/api';
 
@@ -86,7 +87,7 @@ export const Users: React.FC = () => {
   const fetchUsers = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/api/v1/admin/users', {
+      const response = await api.get('/admin/users', {
         params: {
           page: pagination.currentPage,
           limit: pagination.pageSize,
@@ -112,7 +113,7 @@ export const Users: React.FC = () => {
 
   const fetchStats = async () => {
     try {
-      const response = await api.get('/api/v1/admin/users/stats');
+      const response = await api.get('/admin/users/stats');
       setStats(response.data);
     } catch (error) {
       console.error('Failed to fetch user stats:', error);
@@ -123,7 +124,7 @@ export const Users: React.FC = () => {
     if (!selectedUser) return;
 
     try {
-      await api.put(`/api/v1/admin/users/${selectedUser.id}`, editForm);
+      await api.put(`/admin/users/${selectedUser.id}`, editForm);
       showNotification('success', 'User Updated', 'User information has been updated successfully');
       setShowEditModal(false);
       fetchUsers();
@@ -136,7 +137,7 @@ export const Users: React.FC = () => {
     if (!selectedUser) return;
 
     try {
-      await api.delete(`/api/v1/admin/users/${selectedUser.id}`);
+      await api.delete(`/admin/users/${selectedUser.id}`);
       showNotification('success', 'User Deleted', 'User has been deleted successfully');
       setShowDeleteModal(false);
       setSelectedUser(null);
@@ -148,7 +149,7 @@ export const Users: React.FC = () => {
 
   const handleToggleUserStatus = async (user: User) => {
     try {
-      await api.put(`/api/v1/admin/users/${user.id}/status`, {
+      await api.put(`/admin/users/${user.id}/status`, {
         isActive: !user.isActive
       });
       showNotification(
@@ -166,7 +167,7 @@ export const Users: React.FC = () => {
     if (!selectedUser) return;
 
     try {
-      await api.post(`/api/v1/admin/users/${selectedUser.id}/reset-password`);
+      await api.post(`/admin/users/${selectedUser.id}/reset-password`);
       showNotification('success', 'Password Reset Email Sent', `Password reset link has been sent to ${selectedUser.email}`);
       setShowPasswordResetModal(false);
     } catch (error) {
@@ -272,72 +273,83 @@ export const Users: React.FC = () => {
   ];
 
   const renderActions = (user: User) => (
-    <div className="flex items-center space-x-2">
-      <button
-        onClick={() => {
-          setSelectedUser(user);
-          setShowDetailsModal(true);
-        }}
-        className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-        title="View Details"
-      >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-        </svg>
-      </button>
-      
-      <button
-        onClick={() => {
-          setSelectedUser(user);
-          setEditForm({
-            firstName: user.firstName,
-            lastName: user.lastName,
-            email: user.email,
-            phoneNumber: user.phoneNumber || '',
-            country: user.country || '',
-            isActive: user.isActive,
-            role: user.role
-          });
-          setShowEditModal(true);
-        }}
-        className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
-        title="Edit"
-      >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-        </svg>
-      </button>
-
-      <button
-        onClick={() => handleToggleUserStatus(user)}
-        className={user.isActive ? "text-yellow-600 hover:text-yellow-700 dark:text-yellow-400 dark:hover:text-yellow-300" : "text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300"}
-        title={user.isActive ? "Deactivate" : "Activate"}
-      >
-        {user.isActive ? (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-          </svg>
-        ) : (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        )}
-      </button>
-
-      <button
-        onClick={() => {
-          setSelectedUser(user);
-          setShowDeleteModal(true);
-        }}
-        className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
-        title="Delete"
-      >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-        </svg>
-      </button>
-    </div>
+    <Dropdown
+      items={[
+        {
+          label: 'View Details',
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+          ),
+          onClick: () => {
+            setSelectedUser(user);
+            setShowDetailsModal(true);
+          }
+        },
+        {
+          label: 'Edit User',
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+          ),
+          onClick: () => {
+            setSelectedUser(user);
+            setEditForm({
+              firstName: user.firstName,
+              lastName: user.lastName,
+              email: user.email,
+              phoneNumber: user.phoneNumber || '',
+              country: user.country || '',
+              isActive: user.isActive,
+              role: user.role
+            });
+            setShowEditModal(true);
+          }
+        },
+        {
+          label: user.isActive ? 'Deactivate' : 'Activate',
+          icon: user.isActive ? (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+            </svg>
+          ) : (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          ),
+          onClick: () => handleToggleUserStatus(user),
+          variant: user.isActive ? 'warning' : 'success'
+        },
+        {
+          label: 'Reset Password',
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+            </svg>
+          ),
+          onClick: () => {
+            setSelectedUser(user);
+            setShowPasswordResetModal(true);
+          }
+        },
+        {
+          label: 'Delete User',
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          ),
+          onClick: () => {
+            setSelectedUser(user);
+            setShowDeleteModal(true);
+          },
+          variant: 'danger'
+        }
+      ]}
+    />
   );
 
   const tabs = [

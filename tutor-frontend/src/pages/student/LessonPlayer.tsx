@@ -1,18 +1,16 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { publicApi, studentApi } from '@/services/api'
+import VideoPlayer from '@/components/VideoPlayer'
 
 const LessonPlayer = () => {
   const { courseId, lessonId } = useParams<{ courseId: string; lessonId: string }>()
   const navigate = useNavigate()
-  const videoRef = useRef<HTMLVideoElement>(null)
   const [currentModule, setCurrentModule] = useState<any>(null)
   const [currentSection, setCurrentSection] = useState<any>(null)
   const [currentLesson, setCurrentLesson] = useState<any>(null)
   const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [watchTime, setWatchTime] = useState(0)
-  const [totalDuration, setTotalDuration] = useState(0)
 
   // Fetch course details with progress
   const { data: courseData } = useQuery({
@@ -49,47 +47,23 @@ const LessonPlayer = () => {
     }
   }, [courseData, lessonId])
 
-  // Track video progress
-  useEffect(() => {
-    const video = videoRef.current
-    if (!video) return
+  // Handle video progress updates
+  const handleVideoProgress = (watchedSeconds: number, totalSeconds: number) => {
+    progressMutation.mutate({
+      watched_seconds: watchedSeconds,
+      total_seconds: totalSeconds,
+    })
+  }
 
-    const handleTimeUpdate = () => {
-      setWatchTime(Math.floor(video.currentTime))
+  // Handle video end
+  const handleVideoEnded = () => {
+    // Progress is already updated by the VideoPlayer component
+    // Optionally navigate to next lesson
+    const next = getNextLesson()
+    if (next) {
+      setTimeout(() => navigateToLesson(next.id), 2000)
     }
-
-    const handleLoadedMetadata = () => {
-      setTotalDuration(Math.floor(video.duration))
-    }
-
-    const handleEnded = () => {
-      // Update progress when video ends
-      progressMutation.mutate({
-        watched_seconds: totalDuration,
-        total_seconds: totalDuration,
-      })
-    }
-
-    video.addEventListener('timeupdate', handleTimeUpdate)
-    video.addEventListener('loadedmetadata', handleLoadedMetadata)
-    video.addEventListener('ended', handleEnded)
-
-    return () => {
-      video.removeEventListener('timeupdate', handleTimeUpdate)
-      video.removeEventListener('loadedmetadata', handleLoadedMetadata)
-      video.removeEventListener('ended', handleEnded)
-    }
-  }, [totalDuration])
-
-  // Save progress periodically
-  useEffect(() => {
-    if (watchTime > 0 && watchTime % 10 === 0) {
-      progressMutation.mutate({
-        watched_seconds: watchTime,
-        total_seconds: totalDuration,
-      })
-    }
-  }, [watchTime, totalDuration])
+  }
 
   const navigateToLesson = (newLessonId: string) => {
     navigate(`/student/course/${courseId}/lesson/${newLessonId}`)
@@ -145,7 +119,7 @@ const LessonPlayer = () => {
   return (
     <div className="h-screen flex bg-gray-900">
       {/* Main Content Area */}
-      <div className={`flex-1 flex flex-col ${sidebarOpen ? 'mr-80' : ''}`}>
+      <div className={`flex-1 flex flex-col ${sidebarOpen ? '' : ''}`}>
         {/* Top Bar */}
         <div className="bg-gray-800 px-6 py-4 flex items-center justify-between">
           <div className="flex items-center">
@@ -177,12 +151,12 @@ const LessonPlayer = () => {
         {/* Video/Content Area */}
         <div className="flex-1 bg-black flex items-center justify-center">
           {currentLesson?.type === 'video' && currentLesson?.video_url && (
-            <video
-              ref={videoRef}
+            <VideoPlayer
               src={currentLesson.video_url}
-              controls
+              poster={courseData?.course?.thumbnail}
+              onProgress={handleVideoProgress}
+              onEnded={handleVideoEnded}
               className="w-full h-full"
-              controlsList="nodownload"
             />
           )}
           

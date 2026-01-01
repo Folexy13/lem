@@ -38,6 +38,7 @@ interface RegisterData {
   password: string
   first_name: string
   last_name: string
+  role?: string
 }
 
 export const useAuthStore = create<AuthState>()(

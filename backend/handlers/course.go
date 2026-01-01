@@ -45,15 +45,15 @@ func GetCourseDetails(c *gin.Context) {
 
 	var course models.Course
 	err := database.GetDB().
-		Preload("Tutor.User").
+		Preload("Tutor").
 		Preload("Modules", func(db *gorm.DB) *gorm.DB {
-			return db.Order("\"order\" ASC")
+			return db.Order("order_index ASC")
 		}).
 		Preload("Modules.Sections", func(db *gorm.DB) *gorm.DB {
-			return db.Order("\"order\" ASC")
+			return db.Order("order_index ASC")
 		}).
 		Preload("Modules.Sections.Lessons", func(db *gorm.DB) *gorm.DB {
-			return db.Order("\"order\" ASC")
+			return db.Order("order_index ASC")
 		}).
 		Where("id = ?", courseID).
 		First(&course).Error
@@ -120,7 +120,7 @@ func GetTutorCourses(c *gin.Context) {
 
 	var courses []models.Course
 	database.GetDB().
-		Where("tutor_id = ?", tutorProfile.ID).
+		Where("tutor_id = ?", userID).
 		Preload("Modules").
 		Find(&courses)
 
@@ -153,7 +153,7 @@ func CreateCourse(c *gin.Context) {
 	}
 
 	course := models.Course{
-		TutorID:     tutorProfile.ID,
+		TutorID:     userID.(uuid.UUID),
 		Title:       req.Title,
 		Description: req.Description,
 		Language:    req.Language,
@@ -185,7 +185,7 @@ func UpdateCourse(c *gin.Context) {
 
 	// Check ownership
 	var course models.Course
-	if err := database.GetDB().Where("id = ? AND tutor_id = ?", courseID, tutorProfile.ID).First(&course).Error; err != nil {
+	if err := database.GetDB().Where("id = ? AND tutor_id = ?", courseID, userID).First(&course).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Course not found"})
 		return
 	}
@@ -218,7 +218,7 @@ func DeleteCourse(c *gin.Context) {
 
 	// Check ownership
 	var course models.Course
-	if err := database.GetDB().Where("id = ? AND tutor_id = ?", courseID, tutorProfile.ID).First(&course).Error; err != nil {
+	if err := database.GetDB().Where("id = ? AND tutor_id = ?", courseID, userID).First(&course).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Course not found"})
 		return
 	}
@@ -249,9 +249,18 @@ func PublishCourse(c *gin.Context) {
 		return
 	}
 
+	// Check if tutor is approved
+	if !tutorProfile.IsApproved {
+		c.JSON(http.StatusForbidden, gin.H{
+			"error":  "Your tutor account must be approved by an administrator before you can publish courses",
+			"status": "pending_approval",
+		})
+		return
+	}
+
 	// Check ownership
 	var course models.Course
-	if err := database.GetDB().Where("id = ? AND tutor_id = ?", courseID, tutorProfile.ID).First(&course).Error; err != nil {
+	if err := database.GetDB().Where("id = ? AND tutor_id = ?", courseID, userID).First(&course).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Course not found"})
 		return
 	}
@@ -291,13 +300,13 @@ func GetTutorDashboard(c *gin.Context) {
 
 	// Get statistics
 	var courseCount int64
-	database.GetDB().Model(&models.Course{}).Where("tutor_id = ?", tutorProfile.ID).Count(&courseCount)
+	database.GetDB().Model(&models.Course{}).Where("tutor_id = ?", userID).Count(&courseCount)
 
 	var enrollmentCount int64
 	database.GetDB().
 		Table("enrollments").
 		Joins("JOIN courses ON enrollments.course_id = courses.id").
-		Where("courses.tutor_id = ?", tutorProfile.ID).
+		Where("courses.tutor_id = ?", userID).
 		Count(&enrollmentCount)
 
 	dashboard := gin.H{
@@ -325,7 +334,7 @@ func GetCourseAnalytics(c *gin.Context) {
 
 	// Check ownership
 	var course models.Course
-	if err := database.GetDB().Where("id = ? AND tutor_id = ?", courseID, tutorProfile.ID).First(&course).Error; err != nil {
+	if err := database.GetDB().Where("id = ? AND tutor_id = ?", courseID, userID).First(&course).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Course not found"})
 		return
 	}
@@ -374,7 +383,7 @@ func GetTutorEarnings(c *gin.Context) {
 		Table("courses").
 		Select("courses.id as course_id, courses.title as course_title, COUNT(enrollments.id) as enrollments, COUNT(enrollments.id) * courses.price as revenue").
 		Joins("LEFT JOIN enrollments ON enrollments.course_id = courses.id").
-		Where("courses.tutor_id = ?", tutorProfile.ID).
+		Where("courses.tutor_id = ?", userID).
 		Group("courses.id, courses.title, courses.price").
 		Scan(&earnings)
 

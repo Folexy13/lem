@@ -6,6 +6,7 @@ import { Badge, StatusBadge, UserRoleBadge } from '../components/ui/Badge';
 import { Modal, ConfirmModal } from '../components/ui/Modal';
 import { Tabs, TabPanel } from '../components/ui/Tabs';
 import { Input, Textarea, Select, Switch } from '../components/ui/Form';
+import { Dropdown } from '../components/ui/Dropdown';
 import { useNotification } from '../contexts/NotificationContext';
 import api from '../services/api';
 
@@ -63,9 +64,9 @@ export const Tutors: React.FC = () => {
   const fetchTutors = async () => {
     try {
       setLoading(true);
-      const endpoint = activeTab === 'pending' 
-        ? '/api/v1/admin/tutors/pending'
-        : '/api/v1/admin/tutors';
+      const endpoint = activeTab === 'pending'
+        ? '/admin/tutors/pending'
+        : '/admin/tutors';
       
       const response = await api.get(endpoint, {
         params: {
@@ -76,14 +77,51 @@ export const Tutors: React.FC = () => {
         }
       });
 
-      setTutors(response.data.tutors || []);
+      console.log('Raw API Response:', response.data);
+
+      // Transform snake_case to camelCase
+      const rawTutors = Array.isArray(response.data) ? response.data : (response.data.tutors || []);
+      console.log('Raw tutors:', rawTutors);
+      
+      const transformedTutors = rawTutors.map((tutor: any) => {
+        console.log('Processing tutor:', tutor);
+        
+        // Handle User object which might be nested or have different casing
+        const userData = tutor.User || tutor.user || {};
+        
+        return {
+          id: tutor.id || tutor.ID,
+          userId: tutor.user_id || tutor.UserID || tutor.userId,
+          user: {
+            email: userData.email || userData.Email || '',
+            firstName: userData.first_name || userData.FirstName || userData.firstName || 'Unknown',
+            lastName: userData.last_name || userData.LastName || userData.lastName || 'User',
+            isActive: userData.is_active ?? userData.IsActive ?? userData.isActive ?? true,
+            createdAt: userData.created_at || userData.CreatedAt || userData.createdAt || tutor.created_at || tutor.CreatedAt
+          },
+          bio: tutor.bio || tutor.Bio || '',
+          expertise: tutor.expertise || tutor.Expertise || '',
+          yearsOfExperience: tutor.years_of_experience || tutor.YearsOfExperience || tutor.yearsOfExperience || 0,
+          isApproved: tutor.is_approved ?? tutor.IsApproved ?? tutor.isApproved ?? false,
+          approvedAt: tutor.approved_at || tutor.ApprovedAt || tutor.approvedAt,
+          approvedBy: tutor.approved_by || tutor.ApprovedBy || tutor.approvedBy,
+          rating: tutor.rating || tutor.Rating || 0,
+          totalStudents: tutor.total_students || tutor.TotalStudents || tutor.totalStudents || 0,
+          totalEarnings: tutor.total_earnings || tutor.TotalEarnings || tutor.totalEarnings || 0,
+          totalCourses: tutor.total_courses || tutor.TotalCourses || tutor.totalCourses || 0
+        };
+      });
+
+      console.log('Transformed tutors:', transformedTutors);
+      setTutors(transformedTutors);
       setPagination(prev => ({
         ...prev,
-        totalPages: response.data.totalPages || 1,
-        totalItems: response.data.totalItems || 0
+        totalPages: response.data.totalPages || response.data.total_pages || 1,
+        totalItems: response.data.totalItems || response.data.total_items || transformedTutors.length
       }));
-    } catch (error) {
-      showNotification('error', 'Failed to fetch tutors', 'Please try again later');
+    } catch (error: any) {
+      console.error('Fetch tutors error:', error);
+      showNotification('error', 'Failed to fetch tutors', error.response?.data?.error || 'Please try again later');
     } finally {
       setLoading(false);
     }
@@ -93,7 +131,7 @@ export const Tutors: React.FC = () => {
     if (!selectedTutor) return;
 
     try {
-      await api.post(`/api/v1/admin/tutors/${selectedTutor.id}/approve`);
+      await api.post(`/admin/tutors/${selectedTutor.id}/approve`);
       showNotification('success', 'Tutor Approved', `${selectedTutor.user.firstName} ${selectedTutor.user.lastName} has been approved successfully`);
       setShowApprovalModal(false);
       setSelectedTutor(null);
@@ -110,7 +148,7 @@ export const Tutors: React.FC = () => {
     }
 
     try {
-      await api.post(`/api/v1/admin/tutors/${selectedTutor.id}/reject`, {
+      await api.post(`/admin/tutors/${selectedTutor.id}/reject`, {
         reason: rejectionReason
       });
       showNotification('success', 'Tutor Rejected', `${selectedTutor.user.firstName} ${selectedTutor.user.lastName} has been rejected`);
@@ -125,7 +163,7 @@ export const Tutors: React.FC = () => {
 
   const handleSuspendTutor = async (tutor: Tutor) => {
     try {
-      await api.put(`/api/v1/admin/users/${tutor.userId}/status`, {
+      await api.put(`/admin/users/${tutor.userId}/status`, {
         isActive: false
       });
       showNotification('success', 'Tutor Suspended', `${tutor.user.firstName} ${tutor.user.lastName} has been suspended`);
@@ -137,7 +175,7 @@ export const Tutors: React.FC = () => {
 
   const handleReactivateTutor = async (tutor: Tutor) => {
     try {
-      await api.put(`/api/v1/admin/users/${tutor.userId}/status`, {
+      await api.put(`/admin/users/${tutor.userId}/status`, {
         isActive: true
       });
       showNotification('success', 'Tutor Reactivated', `${tutor.user.firstName} ${tutor.user.lastName} has been reactivated`);
@@ -239,74 +277,85 @@ export const Tutors: React.FC = () => {
     }
   ];
 
-  const renderActions = (tutor: Tutor) => (
-    <div className="flex items-center space-x-2">
-      <button
-        onClick={() => {
+  const renderActions = (tutor: Tutor) => {
+    const dropdownItems: Array<{
+      label: string;
+      icon?: React.ReactNode;
+      onClick: () => void;
+      variant?: 'default' | 'danger' | 'success' | 'warning';
+    }> = [
+      {
+        label: 'View Details',
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+        ),
+        onClick: () => {
           setSelectedTutor(tutor);
           setShowDetailsModal(true);
-        }}
-        className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-        title="View Details"
-      >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-        </svg>
-      </button>
-      
-      {!tutor.isApproved && (
-        <>
-          <button
-            onClick={() => {
-              setSelectedTutor(tutor);
-              setShowApprovalModal(true);
-            }}
-            className="text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300"
-            title="Approve"
-          >
+        }
+      }
+    ];
+
+    if (!tutor.isApproved) {
+      dropdownItems.push(
+        {
+          label: 'Approve Tutor',
+          icon: (
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-          </button>
-          <button
-            onClick={() => {
-              setSelectedTutor(tutor);
-              setShowRejectionModal(true);
-            }}
-            className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
-            title="Reject"
-          >
+          ),
+          onClick: () => {
+            setSelectedTutor(tutor);
+            setShowApprovalModal(true);
+          },
+          variant: 'success'
+        },
+        {
+          label: 'Reject Application',
+          icon: (
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-          </button>
-        </>
-      )}
-      
-      {tutor.user.isActive ? (
-        <button
-          onClick={() => handleSuspendTutor(tutor)}
-          className="text-yellow-600 hover:text-yellow-700 dark:text-yellow-400 dark:hover:text-yellow-300"
-          title="Suspend"
-        >
+          ),
+          onClick: () => {
+            setSelectedTutor(tutor);
+            setShowRejectionModal(true);
+          },
+          variant: 'danger'
+        }
+      );
+    }
+
+    if (tutor.user.isActive) {
+      dropdownItems.push({
+        label: 'Suspend Account',
+        icon: (
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 15.636 5.636m12.728 12.728L5.636 5.636" />
           </svg>
-        </button>
-      ) : (
-        <button
-          onClick={() => handleReactivateTutor(tutor)}
-          className="text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300"
-          title="Reactivate"
-        >
+        ),
+        onClick: () => handleSuspendTutor(tutor),
+        variant: 'warning'
+      });
+    } else {
+      dropdownItems.push({
+        label: 'Reactivate Account',
+        icon: (
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
-        </button>
-      )}
-    </div>
-  );
+        ),
+        onClick: () => handleReactivateTutor(tutor),
+        variant: 'success'
+      });
+    }
+
+    return <Dropdown items={dropdownItems} align="right" />;
+  };
 
   const tabs = [
     { id: 'pending', label: 'Pending Approval', badge: tutors.filter(t => !t.isApproved).length },

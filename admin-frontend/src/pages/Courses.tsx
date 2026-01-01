@@ -6,6 +6,7 @@ import { StatusBadge, UserRoleBadge } from '../components/ui/Badge';
 import { Modal, ConfirmModal } from '../components/ui/Modal';
 import { Tabs, TabPanel } from '../components/ui/Tabs';
 import { Input, Select, Switch, Textarea } from '../components/ui/Form';
+import { Dropdown } from '../components/ui/Dropdown';
 import { useNotification } from '../contexts/NotificationContext';
 import api from '../services/api';
 
@@ -106,7 +107,17 @@ export const Courses: React.FC = () => {
   const fetchCourses = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/api/v1/admin/courses', {
+      console.log('Fetching courses with params:', {
+        page: pagination.currentPage,
+        limit: pagination.pageSize,
+        search: searchTerm,
+        category: filterCategory !== 'all' ? filterCategory : undefined,
+        status: filterStatus !== 'all' ? filterStatus : undefined,
+        approval: filterApproval !== 'all' ? filterApproval : undefined,
+        tab: activeTab
+      });
+      
+      const response = await api.get('/admin/courses', {
         params: {
           page: pagination.currentPage,
           limit: pagination.pageSize,
@@ -118,14 +129,30 @@ export const Courses: React.FC = () => {
         }
       });
 
-      setCourses(response.data.courses || []);
+      console.log('Courses API Full Response:', response);
+      console.log('Courses API Response Data:', response.data);
+      console.log('Response data type:', typeof response.data);
+      console.log('Is array?:', Array.isArray(response.data));
+      
+      // Handle both array and object responses
+      const coursesData = Array.isArray(response.data) ? response.data : (response.data.courses || []);
+      const totalPages = response.data.totalPages || 1;
+      const totalItems = response.data.totalItems || coursesData.length;
+
+      console.log('Extracted courses data:', coursesData);
+      console.log('Courses count:', coursesData.length);
+
+      setCourses(coursesData);
       setPagination(prev => ({
         ...prev,
-        totalPages: response.data.totalPages || 1,
-        totalItems: response.data.totalItems || 0
+        totalPages,
+        totalItems
       }));
-    } catch (error) {
-      showNotification('error', 'Failed to fetch courses', 'Please try again later');
+    } catch (error: any) {
+      console.error('Failed to fetch courses - Full error:', error);
+      console.error('Error response:', error.response);
+      console.error('Error message:', error.message);
+      showNotification('error', 'Failed to fetch courses', error.response?.data?.error || 'Please try again later');
     } finally {
       setLoading(false);
     }
@@ -133,7 +160,7 @@ export const Courses: React.FC = () => {
 
   const fetchStats = async () => {
     try {
-      const response = await api.get('/api/v1/admin/courses/stats');
+      const response = await api.get('/admin/courses/stats');
       setStats(response.data);
     } catch (error) {
       console.error('Failed to fetch course stats:', error);
@@ -142,7 +169,7 @@ export const Courses: React.FC = () => {
 
   const fetchCourseReviews = async (courseId: string) => {
     try {
-      const response = await api.get(`/api/v1/admin/courses/${courseId}/reviews`);
+      const response = await api.get(`/admin/courses/${courseId}/reviews`);
       setCourseReviews(response.data.reviews || []);
     } catch (error) {
       console.error('Failed to fetch course reviews:', error);
@@ -151,7 +178,7 @@ export const Courses: React.FC = () => {
 
   const handleApproveCourse = async (course: Course) => {
     try {
-      await api.post(`/api/v1/admin/courses/${course.id}/approve`);
+      await api.post(`/admin/courses/${course.id}/approve`);
       showNotification('success', 'Course Approved', `${course.title} has been approved for publication`);
       fetchCourses();
     } catch (error) {
@@ -161,7 +188,7 @@ export const Courses: React.FC = () => {
 
   const handleRejectCourse = async (course: Course, reason: string) => {
     try {
-      await api.post(`/api/v1/admin/courses/${course.id}/reject`, { reason });
+      await api.post(`/admin/courses/${course.id}/reject`, { reason });
       showNotification('success', 'Course Rejected', `${course.title} has been rejected`);
       fetchCourses();
     } catch (error) {
@@ -173,7 +200,7 @@ export const Courses: React.FC = () => {
     if (!selectedCourse || !suspendReason) return;
 
     try {
-      await api.post(`/api/v1/admin/courses/${selectedCourse.id}/suspend`, {
+      await api.post(`/admin/courses/${selectedCourse.id}/suspend`, {
         reason: suspendReason
       });
       showNotification('success', 'Course Suspended', `${selectedCourse.title} has been suspended`);
@@ -188,7 +215,7 @@ export const Courses: React.FC = () => {
 
   const handleReactivateCourse = async (course: Course) => {
     try {
-      await api.post(`/api/v1/admin/courses/${course.id}/reactivate`);
+      await api.post(`/admin/courses/${course.id}/reactivate`);
       showNotification('success', 'Course Reactivated', `${course.title} has been reactivated`);
       fetchCourses();
     } catch (error) {
@@ -200,7 +227,7 @@ export const Courses: React.FC = () => {
     if (!selectedCourse) return;
 
     try {
-      await api.put(`/api/v1/admin/courses/${selectedCourse.id}`, editForm);
+      await api.put(`/admin/courses/${selectedCourse.id}`, editForm);
       showNotification('success', 'Course Updated', 'Course information has been updated successfully');
       setShowEditModal(false);
       fetchCourses();
@@ -213,7 +240,7 @@ export const Courses: React.FC = () => {
     if (!selectedCourse) return;
 
     try {
-      await api.delete(`/api/v1/admin/courses/${selectedCourse.id}`);
+      await api.delete(`/admin/courses/${selectedCourse.id}`);
       showNotification('success', 'Course Deleted', 'Course has been deleted successfully');
       setShowDeleteModal(false);
       setSelectedCourse(null);
@@ -225,7 +252,7 @@ export const Courses: React.FC = () => {
 
   const handleToggleFeatured = async (course: Course) => {
     try {
-      await api.put(`/api/v1/admin/courses/${course.id}/featured`, {
+      await api.put(`/admin/courses/${course.id}/featured`, {
         isFeatured: !course.isFeatured
       });
       showNotification(
@@ -241,7 +268,7 @@ export const Courses: React.FC = () => {
 
   const handleDeleteReview = async (reviewId: string) => {
     try {
-      await api.delete(`/api/v1/admin/reviews/${reviewId}`);
+      await api.delete(`/admin/reviews/${reviewId}`);
       showNotification('success', 'Review Deleted', 'The review has been deleted successfully');
       if (selectedCourse) {
         fetchCourseReviews(selectedCourse.id);

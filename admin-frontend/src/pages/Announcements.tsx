@@ -107,7 +107,7 @@ export const Announcements: React.FC = () => {
   const fetchAnnouncements = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/api/v1/admin/announcements', {
+      const response = await api.get('/admin/announcements', {
         params: {
           page: pagination.currentPage,
           limit: pagination.pageSize,
@@ -134,8 +134,19 @@ export const Announcements: React.FC = () => {
 
   const fetchStats = async () => {
     try {
-      const response = await api.get('/api/v1/admin/announcements/stats');
-      setStats(response.data);
+      const response = await api.get('/admin/announcements/stats');
+      // Transform snake_case to camelCase and add missing fields
+      const backendStats = response.data;
+      setStats({
+        totalAnnouncements: backendStats.total_announcements || 0,
+        activeAnnouncements: backendStats.active_announcements || 0,
+        draftAnnouncements: backendStats.draft_announcements || 0,
+        scheduledAnnouncements: 0, // Not provided by backend
+        totalViews: 0, // Not provided by backend
+        totalDismissals: 0, // Not provided by backend
+        averageEngagement: 0, // Not provided by backend
+        announcementsThisMonth: 0 // Not provided by backend
+      });
     } catch (error) {
       console.error('Failed to fetch announcement stats:', error);
     }
@@ -143,7 +154,7 @@ export const Announcements: React.FC = () => {
 
   const fetchTemplates = async () => {
     try {
-      const response = await api.get('/api/v1/admin/announcements/templates');
+      const response = await api.get('/admin/announcements/templates');
       setTemplates(response.data.templates || []);
     } catch (error) {
       console.error('Failed to fetch templates:', error);
@@ -152,7 +163,7 @@ export const Announcements: React.FC = () => {
 
   const handleCreateAnnouncement = async () => {
     try {
-      await api.post('/api/v1/admin/announcements', announcementForm);
+      await api.post('/admin/announcements', announcementForm);
       showNotification('success', 'Announcement Created', 'New announcement has been created successfully');
       setShowCreateModal(false);
       resetForm();
@@ -167,7 +178,7 @@ export const Announcements: React.FC = () => {
     if (!selectedAnnouncement) return;
 
     try {
-      await api.put(`/api/v1/admin/announcements/${selectedAnnouncement.id}`, announcementForm);
+      await api.put(`/admin/announcements/${selectedAnnouncement.id}`, announcementForm);
       showNotification('success', 'Announcement Updated', 'Announcement has been updated successfully');
       setShowEditModal(false);
       fetchAnnouncements();
@@ -180,7 +191,7 @@ export const Announcements: React.FC = () => {
     if (!selectedAnnouncement) return;
 
     try {
-      await api.delete(`/api/v1/admin/announcements/${selectedAnnouncement.id}`);
+      await api.delete(`/admin/announcements/${selectedAnnouncement.id}`);
       showNotification('success', 'Announcement Deleted', 'Announcement has been deleted successfully');
       setShowDeleteModal(false);
       setSelectedAnnouncement(null);
@@ -193,7 +204,7 @@ export const Announcements: React.FC = () => {
 
   const handlePublishAnnouncement = async (announcement: Announcement) => {
     try {
-      await api.post(`/api/v1/admin/announcements/${announcement.id}/publish`);
+      await api.post(`/admin/announcements/${announcement.id}/publish`);
       showNotification('success', 'Announcement Published', `${announcement.title} has been published`);
       fetchAnnouncements();
     } catch (error) {
@@ -203,7 +214,7 @@ export const Announcements: React.FC = () => {
 
   const handleUnpublishAnnouncement = async (announcement: Announcement) => {
     try {
-      await api.post(`/api/v1/admin/announcements/${announcement.id}/unpublish`);
+      await api.post(`/admin/announcements/${announcement.id}/unpublish`);
       showNotification('success', 'Announcement Unpublished', `${announcement.title} has been unpublished`);
       fetchAnnouncements();
     } catch (error) {
@@ -215,7 +226,7 @@ export const Announcements: React.FC = () => {
     if (!selectedAnnouncement) return;
 
     try {
-      await api.post(`/api/v1/admin/announcements/${selectedAnnouncement.id}/schedule`, scheduleForm);
+      await api.post(`/admin/announcements/${selectedAnnouncement.id}/schedule`, scheduleForm);
       showNotification('success', 'Announcement Scheduled', `Announcement will be published at ${scheduleForm.scheduledAt}`);
       setShowScheduleModal(false);
       setSelectedAnnouncement(null);
@@ -227,7 +238,7 @@ export const Announcements: React.FC = () => {
 
   const handleTogglePin = async (announcement: Announcement) => {
     try {
-      await api.put(`/api/v1/admin/announcements/${announcement.id}/pin`, {
+      await api.put(`/admin/announcements/${announcement.id}/pin`, {
         isPinned: !announcement.isPinned
       });
       showNotification(
@@ -243,7 +254,7 @@ export const Announcements: React.FC = () => {
 
   const handleDuplicateAnnouncement = async (announcement: Announcement) => {
     try {
-      await api.post(`/api/v1/admin/announcements/${announcement.id}/duplicate`);
+      await api.post(`/admin/announcements/${announcement.id}/duplicate`);
       showNotification('success', 'Announcement Duplicated', `${announcement.title} has been duplicated`);
       fetchAnnouncements();
     } catch (error) {
@@ -253,7 +264,7 @@ export const Announcements: React.FC = () => {
 
   const handleSendEmail = async (announcement: Announcement) => {
     try {
-      await api.post(`/api/v1/admin/announcements/${announcement.id}/send-email`);
+      await api.post(`/admin/announcements/${announcement.id}/send-email`);
       showNotification('success', 'Email Sent', 'Announcement has been sent via email to target audience');
     } catch (error) {
       showNotification('error', 'Failed to send email', 'Please try again');
@@ -373,14 +384,14 @@ export const Announcements: React.FC = () => {
       accessor: (announcement: Announcement) => (
         <div className="text-sm space-y-1">
           <p className="text-gray-900 dark:text-white">
-            {announcement.viewCount.toLocaleString()} views
+            {(announcement.viewCount || 0)?.toLocaleString()} views
           </p>
           <p className="text-gray-500 dark:text-gray-400">
-            {announcement.dismissCount.toLocaleString()} dismissals
+            {(announcement.dismissCount || 0)?.toLocaleString()} dismissals
           </p>
-          {announcement.viewCount > 0 && (
+          {(announcement.viewCount || 0) > 0 && (
             <p className="text-xs font-medium text-primary-600 dark:text-primary-400">
-              {((announcement.dismissCount / announcement.viewCount) * 100).toFixed(1)}% dismiss rate
+              {(((announcement.dismissCount || 0) / (announcement.viewCount || 1)) * 100).toFixed(1)}% dismiss rate
             </p>
           )}
         </div>
@@ -402,7 +413,7 @@ export const Announcements: React.FC = () => {
           )}
           {announcement.scheduledAt && announcement.status === 'scheduled' && (
             <p className="text-xs text-blue-600 dark:text-blue-400">
-              Scheduled: {new Date(announcement.scheduledAt).toLocaleString()}
+              Scheduled: {new Date(announcement.scheduledAt)?.toLocaleString()}
             </p>
           )}
         </div>
@@ -538,7 +549,7 @@ export const Announcements: React.FC = () => {
         </svg>
       </button>
 
-      {announcement.displayLocation === 'email' || announcement.targetAudience !== 'all' && (
+      {(announcement.displayLocation === 'email' || announcement.targetAudience !== 'all') && (
         <button
           onClick={() => handleSendEmail(announcement)}
           className="text-cyan-600 hover:text-cyan-700 dark:text-cyan-400 dark:hover:text-cyan-300"
@@ -652,7 +663,7 @@ export const Announcements: React.FC = () => {
           />
           <StatCard
             title="Total Views"
-            value={stats.totalViews.toLocaleString()}
+            value={(stats.totalViews || 0)?.toLocaleString()}
             change={{ value: 15, type: 'increase' }}
             icon={
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -664,7 +675,7 @@ export const Announcements: React.FC = () => {
           />
           <StatCard
             title="Engagement Rate"
-            value={`${stats.averageEngagement.toFixed(1)}%`}
+            value={`${(stats.averageEngagement || 0).toFixed(1)}%`}
             icon={
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />

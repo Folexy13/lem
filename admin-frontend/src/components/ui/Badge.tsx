@@ -19,12 +19,12 @@ export const Badge: React.FC<BadgeProps> = ({
   dot = false
 }) => {
   const variantClasses = {
-    default: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
-    success: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-    warning: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-    danger: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
-    info: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-    primary: 'bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-400'
+    default: 'bg-slate-600 text-white border border-slate-700 shadow-sm',
+    success: 'bg-emerald-500 text-white border border-emerald-600 shadow-sm shadow-emerald-500/30',
+    warning: 'bg-orange-500 text-white border border-orange-600 shadow-sm shadow-orange-500/30',
+    danger: 'bg-red-500 text-white border border-red-600 shadow-sm shadow-red-500/30',
+    info: 'bg-blue-500 text-white border border-blue-600 shadow-sm shadow-blue-500/30',
+    primary: 'bg-indigo-500 text-white border border-indigo-600 shadow-sm shadow-indigo-500/30'
   };
 
   const sizeClasses = {
@@ -34,25 +34,25 @@ export const Badge: React.FC<BadgeProps> = ({
   };
 
   const dotColors = {
-    default: 'bg-gray-400',
-    success: 'bg-green-400',
-    warning: 'bg-yellow-400',
-    danger: 'bg-red-400',
-    info: 'bg-blue-400',
-    primary: 'bg-primary-400'
+    default: 'bg-white',
+    success: 'bg-white',
+    warning: 'bg-white',
+    danger: 'bg-white',
+    info: 'bg-white',
+    primary: 'bg-white'
   };
 
   return (
     <span
       className={`
-        inline-flex items-center font-medium rounded-full
+        inline-flex items-center font-bold rounded-full
         ${variantClasses[variant]}
         ${sizeClasses[size]}
         ${className}
       `}
     >
       {dot && (
-        <span className={`-ml-0.5 mr-1.5 h-2 w-2 rounded-full ${dotColors[variant]}`} />
+        <span className={`-ml-0.5 mr-1.5 h-2 w-2 rounded-full ${dotColors[variant]} animate-pulse`} />
       )}
       {children}
     </span>

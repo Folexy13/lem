@@ -63,7 +63,7 @@ type StudentProfile struct {
 	UpdatedAt         time.Time  `json:"updated_at"`
 
 	// Relations
-	User        User         `gorm:"foreignKey:UserID" json:"-"`
+	User        User         `gorm:"foreignKey:UserID" json:"user,omitempty"`
 	Enrollments []Enrollment `gorm:"foreignKey:StudentID" json:"enrollments,omitempty"`
 }
 
@@ -88,8 +88,8 @@ type TutorProfile struct {
 	UpdatedAt         time.Time  `json:"updated_at"`
 
 	// Relations
-	User    User     `gorm:"foreignKey:UserID" json:"-"`
-	Courses []Course `gorm:"foreignKey:TutorID" json:"courses,omitempty"`
+	User User `gorm:"foreignKey:UserID" json:"user,omitempty"`
+	// Note: Courses relationship is defined in Course model with foreignKey to User.ID
 }
 
 func (t *TutorProfile) BeforeCreate(tx *gorm.DB) error {

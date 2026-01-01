@@ -252,3 +252,83 @@ func UpdateProfile(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"message": "Profile updated successfully"})
 }
+
+// ChangePassword handles password change
+func ChangePassword(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+
+	var req struct {
+		CurrentPassword string `json:"current_password" binding:"required"`
+		NewPassword     string `json:"new_password" binding:"required,min=8"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Get user
+	var user models.User
+	if err := database.GetDB().First(&user, userID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+		return
+	}
+
+	// Verify current password
+	if !user.ComparePassword(req.CurrentPassword) {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Current password is incorrect"})
+		return
+	}
+
+	// Set new password
+	if err := user.SetPassword(req.NewPassword); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update password"})
+		return
+	}
+
+	// Update password in database
+	if err := database.GetDB().Model(&user).Update("password_hash", user.PasswordHash).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save new password"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Password changed successfully"})
+}
+
+// DeleteAccount handles account deletion
+func DeleteAccount(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+	role, _ := c.Get("role")
+
+	// Get user
+	var user models.User
+	if err := database.GetDB().First(&user, userID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+		return
+	}
+
+	// Delete role-specific profile
+	if role == models.RoleStudent {
+		database.GetDB().Where("user_id = ?", userID).Delete(&models.StudentProfile{})
+		// Delete enrollments and progress
+		var studentProfile models.StudentProfile
+		if err := database.GetDB().Where("user_id = ?", userID).First(&studentProfile).Error; err == nil {
+			database.GetDB().Where("student_id = ?", studentProfile.ID).Delete(&models.Enrollment{})
+		}
+	} else if role == models.RoleTutor {
+		database.GetDB().Where("user_id = ?", userID).Delete(&models.TutorProfile{})
+		// Delete courses created by tutor
+		var tutorProfile models.TutorProfile
+		if err := database.GetDB().Where("user_id = ?", userID).First(&tutorProfile).Error; err == nil {
+			database.GetDB().Where("tutor_id = ?", tutorProfile.ID).Delete(&models.Course{})
+		}
+	}
+
+	// Delete user
+	if err := database.GetDB().Delete(&user).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete account"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Account deleted successfully"})
+}

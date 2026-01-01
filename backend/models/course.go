@@ -41,7 +41,7 @@ type Course struct {
 	PublishedAt *time.Time   `json:"published_at"`
 
 	// Relations
-	Tutor       TutorProfile `gorm:"foreignKey:TutorID" json:"tutor,omitempty"`
+	Tutor       User         `gorm:"foreignKey:TutorID" json:"tutor,omitempty"`
 	Modules     []Module     `gorm:"foreignKey:CourseID" json:"modules,omitempty"`
 	Enrollments []Enrollment `gorm:"foreignKey:CourseID" json:"enrollments,omitempty"`
 }
@@ -56,7 +56,7 @@ type Module struct {
 	CourseID            uuid.UUID  `gorm:"type:uuid;not null;index" json:"course_id"`
 	Title               string     `gorm:"not null" json:"title"`
 	Description         string     `gorm:"type:text" json:"description"`
-	Order               int        `gorm:"not null" json:"order"`
+	Order               int        `gorm:"column:order_index;not null" json:"order"`
 	IsLocked            bool       `gorm:"default:true" json:"is_locked"`
 	RequiredWatchTime   int        `gorm:"default:80" json:"required_watch_time"` // Percentage
 	RequiresQuizPass    bool       `gorm:"default:false" json:"requires_quiz_pass"`
@@ -80,7 +80,7 @@ type Section struct {
 	ModuleID    uuid.UUID `gorm:"type:uuid;not null;index" json:"module_id"`
 	Title       string    `gorm:"not null" json:"title"`
 	Description string    `gorm:"type:text" json:"description"`
-	Order       int       `gorm:"not null" json:"order"`
+	Order       int       `gorm:"column:order_index;not null" json:"order"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 
@@ -104,7 +104,7 @@ type Lesson struct {
 	VideoURL    string     `json:"video_url"`                // For video lessons
 	DocumentURL string     `json:"document_url"`             // For document lessons
 	Duration    int        `json:"duration"`                 // Duration in minutes
-	Order       int        `gorm:"not null" json:"order"`
+	Order       int        `gorm:"column:order_index;not null" json:"order"`
 	IsFree      bool       `gorm:"default:false" json:"is_free"`    // For hybrid courses
 	IsPreview   bool       `gorm:"default:false" json:"is_preview"` // Preview lesson
 	AllowAds    bool       `gorm:"default:true" json:"allow_ads"`   // Allow ads on this lesson

@@ -14,7 +14,7 @@ func Setup() *gin.Engine {
 	r.Use(gin.Logger())
 	r.Use(gin.Recovery())
 	r.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"http://localhost:3000", "http://localhost:3001"},
+		AllowOrigins:     []string{"http://localhost:3000", "http://localhost:3001", "http://localhost:3002"},
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 		ExposeHeaders:    []string{"Content-Length"},
@@ -46,6 +46,8 @@ func Setup() *gin.Engine {
 			// User routes
 			protected.GET("/profile", handlers.GetProfile)
 			protected.PUT("/profile", handlers.UpdateProfile)
+			protected.POST("/profile/change-password", handlers.ChangePassword)
+			protected.DELETE("/profile", handlers.DeleteAccount)
 			protected.POST("/auth/logout", handlers.Logout)
 
 			// Student routes
@@ -98,17 +100,20 @@ func Setup() *gin.Engine {
 
 				// User management
 				admin.GET("/users", handlers.GetAllUsers)
+				admin.GET("/users/stats", handlers.GetUserStats)
 				admin.GET("/users/:id", handlers.GetUserDetails)
 				admin.PUT("/users/:id/status", handlers.UpdateUserStatus)
 				admin.DELETE("/users/:id", handlers.DeleteUser)
 
-				// Tutor approval
+				// Tutor management
 				admin.GET("/tutors/pending", handlers.GetPendingTutors)
+				admin.GET("/tutors", handlers.GetAllTutors)
 				admin.POST("/tutors/:id/approve", handlers.ApproveTutor)
 				admin.POST("/tutors/:id/reject", handlers.RejectTutor)
 
 				// Course management
 				admin.GET("/courses", handlers.GetAllCourses)
+				admin.GET("/courses/stats", handlers.GetCourseStats)
 				admin.PUT("/courses/:id/status", handlers.UpdateCourseStatus)
 				admin.DELETE("/courses/:id", handlers.AdminDeleteCourse)
 
@@ -120,6 +125,8 @@ func Setup() *gin.Engine {
 
 				// Announcement management
 				admin.GET("/announcements", handlers.GetAnnouncements)
+				admin.GET("/announcements/stats", handlers.GetAnnouncementStats)
+				admin.GET("/announcements/templates", handlers.GetAnnouncementTemplates)
 				admin.POST("/announcements", handlers.CreateAnnouncement)
 				admin.PUT("/announcements/:id", handlers.UpdateAnnouncement)
 				admin.DELETE("/announcements/:id", handlers.DeleteAnnouncement)
@@ -128,6 +135,20 @@ func Setup() *gin.Engine {
 				admin.GET("/analytics/overview", handlers.GetPlatformAnalytics)
 				admin.GET("/analytics/revenue", handlers.GetRevenueAnalytics)
 				admin.GET("/audit-logs", handlers.GetAuditLogs)
+				
+				// Platform settings
+				admin.GET("/settings", handlers.GetPlatformSettings)
+				admin.PUT("/settings", handlers.UpdatePlatformSettings)
+				
+				// Admin user management
+				admin.GET("/admins", handlers.GetAllAdmins)
+				admin.POST("/admins", handlers.CreateAdmin)
+				admin.PUT("/admins/:id/status", handlers.UpdateAdminStatus)
+				admin.DELETE("/admins/:id", handlers.DeleteAdmin)
+				
+				// Notification settings
+				admin.GET("/settings/notifications", handlers.GetNotificationSettings)
+				admin.PUT("/settings/notifications", handlers.UpdateNotificationSettings)
 			}
 		}
 	}

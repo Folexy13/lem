@@ -6,6 +6,7 @@ import { StatusBadge } from '../components/ui/Badge';
 import { Modal, ConfirmModal } from '../components/ui/Modal';
 import { Tabs, TabPanel } from '../components/ui/Tabs';
 import { Input, Select, Switch, Textarea } from '../components/ui/Form';
+import { Dropdown } from '../components/ui/Dropdown';
 import { useNotification } from '../contexts/NotificationContext';
 import api from '../services/api';
 
@@ -102,7 +103,7 @@ export const Advertisements: React.FC = () => {
   const fetchAdvertisements = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/api/v1/admin/advertisements', {
+      const response = await api.get('/admin/advertisements', {
         params: {
           page: pagination.currentPage,
           limit: pagination.pageSize,
@@ -129,7 +130,7 @@ export const Advertisements: React.FC = () => {
 
   const fetchStats = async () => {
     try {
-      const response = await api.get('/api/v1/admin/advertisements/stats');
+      const response = await api.get('/admin/advertisements/stats');
       setStats(response.data);
     } catch (error) {
       console.error('Failed to fetch ad stats:', error);
@@ -138,7 +139,7 @@ export const Advertisements: React.FC = () => {
 
   const fetchPlacements = async () => {
     try {
-      const response = await api.get('/api/v1/admin/advertisements/placements');
+      const response = await api.get('/admin/advertisements/placements');
       setPlacements(response.data.placements || []);
     } catch (error) {
       console.error('Failed to fetch placements:', error);
@@ -147,7 +148,7 @@ export const Advertisements: React.FC = () => {
 
   const handleCreateAd = async () => {
     try {
-      await api.post('/api/v1/admin/advertisements', adForm);
+      await api.post('/admin/advertisements', adForm);
       showNotification('success', 'Advertisement Created', 'New advertisement has been created successfully');
       setShowCreateModal(false);
       resetForm();
@@ -162,7 +163,7 @@ export const Advertisements: React.FC = () => {
     if (!selectedAd) return;
 
     try {
-      await api.put(`/api/v1/admin/advertisements/${selectedAd.id}`, adForm);
+      await api.put(`/admin/advertisements/${selectedAd.id}`, adForm);
       showNotification('success', 'Advertisement Updated', 'Advertisement has been updated successfully');
       setShowEditModal(false);
       fetchAdvertisements();
@@ -175,7 +176,7 @@ export const Advertisements: React.FC = () => {
     if (!selectedAd) return;
 
     try {
-      await api.delete(`/api/v1/admin/advertisements/${selectedAd.id}`);
+      await api.delete(`/admin/advertisements/${selectedAd.id}`);
       showNotification('success', 'Advertisement Deleted', 'Advertisement has been deleted successfully');
       setShowDeleteModal(false);
       setSelectedAd(null);
@@ -189,7 +190,7 @@ export const Advertisements: React.FC = () => {
   const handleToggleStatus = async (ad: Advertisement) => {
     try {
       const newStatus = ad.status === 'active' ? 'inactive' : 'active';
-      await api.put(`/api/v1/admin/advertisements/${ad.id}/status`, {
+      await api.put(`/admin/advertisements/${ad.id}/status`, {
         status: newStatus
       });
       showNotification(
@@ -205,7 +206,7 @@ export const Advertisements: React.FC = () => {
 
   const handleDuplicateAd = async (ad: Advertisement) => {
     try {
-      await api.post(`/api/v1/admin/advertisements/${ad.id}/duplicate`);
+      await api.post(`/admin/advertisements/${ad.id}/duplicate`);
       showNotification('success', 'Advertisement Duplicated', `${ad.title} has been duplicated successfully`);
       fetchAdvertisements();
     } catch (error) {
@@ -340,101 +341,99 @@ export const Advertisements: React.FC = () => {
   ];
 
   const renderActions = (ad: Advertisement) => (
-    <div className="flex items-center space-x-2">
-      <button
-        onClick={() => {
-          setSelectedAd(ad);
-          setShowDetailsModal(true);
-        }}
-        className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-        title="View Details"
-      >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-        </svg>
-      </button>
-
-      <button
-        onClick={() => {
-          setSelectedAd(ad);
-          setShowPreviewModal(true);
-        }}
-        className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
-        title="Preview"
-      >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-        </svg>
-      </button>
-
-      <button
-        onClick={() => {
-          setSelectedAd(ad);
-          setAdForm({
-            title: ad.title,
-            description: ad.description,
-            type: ad.type,
-            placement: ad.placement,
-            imageUrl: ad.imageUrl || '',
-            linkUrl: ad.linkUrl,
-            targetAudience: ad.targetAudience,
-            status: ad.status as any,
-            startDate: ad.startDate,
-            endDate: ad.endDate,
-            budget: ad.budget || 0,
-            priority: ad.priority
-          });
-          setShowEditModal(true);
-        }}
-        className="text-gray-600 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
-        title="Edit"
-      >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-        </svg>
-      </button>
-
-      <button
-        onClick={() => handleDuplicateAd(ad)}
-        className="text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300"
-        title="Duplicate"
-      >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-        </svg>
-      </button>
-
-      <button
-        onClick={() => handleToggleStatus(ad)}
-        className={ad.status === 'active' ? "text-yellow-600 hover:text-yellow-700 dark:text-yellow-400 dark:hover:text-yellow-300" : "text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300"}
-        title={ad.status === 'active' ? "Deactivate" : "Activate"}
-      >
-        {ad.status === 'active' ? (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        ) : (
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        )}
-      </button>
-
-      <button
-        onClick={() => {
-          setSelectedAd(ad);
-          setShowDeleteModal(true);
-        }}
-        className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
-        title="Delete"
-      >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-        </svg>
-      </button>
-    </div>
+    <Dropdown
+      items={[
+        {
+          label: 'View Details',
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+          ),
+          onClick: () => {
+            setSelectedAd(ad);
+            setShowDetailsModal(true);
+          }
+        },
+        {
+          label: 'Preview Ad',
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+          ),
+          onClick: () => {
+            setSelectedAd(ad);
+            setShowPreviewModal(true);
+          }
+        },
+        {
+          label: 'Edit Advertisement',
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+          ),
+          onClick: () => {
+            setSelectedAd(ad);
+            setAdForm({
+              title: ad.title,
+              description: ad.description,
+              type: ad.type,
+              placement: ad.placement,
+              imageUrl: ad.imageUrl || '',
+              linkUrl: ad.linkUrl,
+              targetAudience: ad.targetAudience,
+              status: ad.status as any,
+              startDate: ad.startDate,
+              endDate: ad.endDate,
+              budget: ad.budget || 0,
+              priority: ad.priority
+            });
+            setShowEditModal(true);
+          }
+        },
+        {
+          label: 'Duplicate Ad',
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          ),
+          onClick: () => handleDuplicateAd(ad)
+        },
+        {
+          label: ad.status === 'active' ? 'Deactivate' : 'Activate',
+          icon: ad.status === 'active' ? (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          ) : (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          ),
+          onClick: () => handleToggleStatus(ad),
+          variant: ad.status === 'active' ? 'warning' : 'success'
+        },
+        {
+          label: 'Delete Advertisement',
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          ),
+          onClick: () => {
+            setSelectedAd(ad);
+            setShowDeleteModal(true);
+          },
+          variant: 'danger'
+        }
+      ]}
+      align="right"
+    />
   );
 
   const tabs = [

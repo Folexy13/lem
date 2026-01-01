@@ -54,13 +54,17 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   return (
     <NotificationContext.Provider value={{ notifications, showNotification, removeNotification }}>
       {children}
-      <NotificationContainer />
+      <NotificationContainer notifications={notifications} removeNotification={removeNotification} />
     </NotificationContext.Provider>
   );
 };
 
-const NotificationContainer: React.FC = () => {
-  const { notifications, removeNotification } = useNotification();
+interface NotificationContainerProps {
+  notifications: Notification[];
+  removeNotification: (id: string) => void;
+}
+
+const NotificationContainer: React.FC<NotificationContainerProps> = ({ notifications, removeNotification }) => {
 
   const getIcon = (type: NotificationType) => {
     switch (type) {
@@ -94,42 +98,48 @@ const NotificationContainer: React.FC = () => {
   const getColorClasses = (type: NotificationType) => {
     switch (type) {
       case 'success':
-        return 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-200 border-green-200 dark:border-green-800';
+        return 'bg-emerald-500 text-white border-emerald-600 shadow-emerald-500/50';
       case 'error':
-        return 'bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200 border-red-200 dark:border-red-800';
+        return 'bg-red-500 text-white border-red-600 shadow-red-500/50';
       case 'warning':
-        return 'bg-yellow-50 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-200 border-yellow-200 dark:border-yellow-800';
+        return 'bg-orange-500 text-white border-orange-600 shadow-orange-500/50';
       case 'info':
-        return 'bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800';
+        return 'bg-blue-500 text-white border-blue-600 shadow-blue-500/50';
     }
   };
 
   return (
-    <div className="fixed top-4 right-4 z-50 space-y-2">
+    <div className="fixed top-4 right-4 z-50 space-y-3 max-w-md">
       {notifications.map(notification => (
         <div
           key={notification.id}
           className={`
-            flex items-start p-4 rounded-lg border shadow-lg backdrop-blur-sm
+            flex items-start p-4 rounded-xl border-2 shadow-2xl
             transform transition-all duration-300 ease-in-out
+            hover:scale-105 cursor-pointer
             ${getColorClasses(notification.type)}
           `}
           style={{
-            animation: 'slideIn 0.3s ease-out'
+            animation: 'slideIn 0.3s ease-out',
+            minWidth: '320px'
           }}
+          onClick={() => removeNotification(notification.id)}
         >
-          <div className="flex-shrink-0">
+          <div className="flex-shrink-0 bg-white/20 rounded-lg p-1.5">
             {getIcon(notification.type)}
           </div>
           <div className="ml-3 flex-1">
-            <p className="text-sm font-medium">{notification.title}</p>
+            <p className="text-sm font-bold">{notification.title}</p>
             {notification.message && (
-              <p className="mt-1 text-sm opacity-90">{notification.message}</p>
+              <p className="mt-1 text-sm font-medium opacity-95">{notification.message}</p>
             )}
           </div>
           <button
-            onClick={() => removeNotification(notification.id)}
-            className="ml-4 flex-shrink-0 inline-flex text-current opacity-70 hover:opacity-100 transition-opacity"
+            onClick={(e) => {
+              e.stopPropagation();
+              removeNotification(notification.id);
+            }}
+            className="ml-4 flex-shrink-0 inline-flex bg-white/20 hover:bg-white/30 rounded-lg p-1 transition-all"
           >
             <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
               <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
