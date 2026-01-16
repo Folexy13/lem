@@ -97,7 +97,7 @@ export const Advertisements: React.FC = () => {
   useEffect(() => {
     fetchAdvertisements();
     fetchStats();
-    fetchPlacements();
+    // fetchPlacements(); // Temporarily disabled - endpoint doesn't exist
   }, [activeTab, pagination.currentPage, pagination.pageSize, filterType, filterPlacement, filterStatus]);
 
   const fetchAdvertisements = async () => {
@@ -137,14 +137,15 @@ export const Advertisements: React.FC = () => {
     }
   };
 
-  const fetchPlacements = async () => {
-    try {
-      const response = await api.get('/admin/advertisements/placements');
-      setPlacements(response.data.placements || []);
-    } catch (error) {
-      console.error('Failed to fetch placements:', error);
-    }
-  };
+  // Temporarily disabled - endpoint doesn't exist yet
+  // const fetchPlacements = async () => {
+  //   try {
+  //     const response = await api.get('/admin/advertisements/placements');
+  //     setPlacements(response.data.placements || []);
+  //   } catch (error) {
+  //     console.error('Failed to fetch placements:', error);
+  //   }
+  // };
 
   const handleCreateAd = async () => {
     try {
@@ -503,7 +504,7 @@ export const Advertisements: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
             title="Total Impressions"
-            value={stats.totalImpressions.toLocaleString()}
+            value={stats.totalImpressions?.toLocaleString() || '0'}
             change={{ value: 12, type: 'increase' }}
             icon={
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -515,7 +516,7 @@ export const Advertisements: React.FC = () => {
           />
           <StatCard
             title="Total Clicks"
-            value={stats.totalClicks.toLocaleString()}
+            value={stats.totalClicks?.toLocaleString() || '0'}
             change={{ value: 8, type: 'increase' }}
             icon={
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -526,7 +527,7 @@ export const Advertisements: React.FC = () => {
           />
           <StatCard
             title="Average CTR"
-            value={`${stats.averageCTR.toFixed(2)}%`}
+            value={`${stats.averageCTR?.toFixed(2) || '0.00'}%`}
             icon={
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -536,7 +537,7 @@ export const Advertisements: React.FC = () => {
           />
           <StatCard
             title="Ad Revenue"
-            value={`$${stats.totalRevenue.toLocaleString()}`}
+            value={`$${stats.totalRevenue?.toLocaleString() || '0'}`}
             change={{ value: 25, type: 'increase' }}
             icon={
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">

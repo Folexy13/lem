@@ -156,7 +156,7 @@ const LessonPlayer = () => {
               poster={courseData?.course?.thumbnail}
               onProgress={handleVideoProgress}
               onEnded={handleVideoEnded}
-              className="w-full h-full"
+              className="w-full "
             />
           )}
           

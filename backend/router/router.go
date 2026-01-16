@@ -102,6 +102,7 @@ func Setup() *gin.Engine {
 				admin.GET("/users", handlers.GetAllUsers)
 				admin.GET("/users/stats", handlers.GetUserStats)
 				admin.GET("/users/:id", handlers.GetUserDetails)
+				admin.PUT("/users/:id", handlers.UpdateUser)
 				admin.PUT("/users/:id/status", handlers.UpdateUserStatus)
 				admin.DELETE("/users/:id", handlers.DeleteUser)
 
@@ -119,6 +120,7 @@ func Setup() *gin.Engine {
 
 				// Advertisement management
 				admin.GET("/advertisements", handlers.GetAdvertisements)
+				admin.GET("/advertisements/stats", handlers.GetAdvertisementStats)
 				admin.POST("/advertisements", handlers.CreateAdvertisement)
 				admin.PUT("/advertisements/:id", handlers.UpdateAdvertisement)
 				admin.DELETE("/advertisements/:id", handlers.DeleteAdvertisement)
@@ -135,17 +137,17 @@ func Setup() *gin.Engine {
 				admin.GET("/analytics/overview", handlers.GetPlatformAnalytics)
 				admin.GET("/analytics/revenue", handlers.GetRevenueAnalytics)
 				admin.GET("/audit-logs", handlers.GetAuditLogs)
-				
+
 				// Platform settings
 				admin.GET("/settings", handlers.GetPlatformSettings)
 				admin.PUT("/settings", handlers.UpdatePlatformSettings)
-				
+
 				// Admin user management
 				admin.GET("/admins", handlers.GetAllAdmins)
 				admin.POST("/admins", handlers.CreateAdmin)
 				admin.PUT("/admins/:id/status", handlers.UpdateAdminStatus)
 				admin.DELETE("/admins/:id", handlers.DeleteAdmin)
-				
+
 				// Notification settings
 				admin.GET("/settings/notifications", handlers.GetNotificationSettings)
 				admin.PUT("/settings/notifications", handlers.UpdateNotificationSettings)

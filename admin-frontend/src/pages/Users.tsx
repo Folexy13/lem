@@ -4,6 +4,7 @@ import { Card, InfoCard, StatCard } from '../components/ui/Card';
 import { Table } from '../components/ui/Table';
 import { StatusBadge, UserRoleBadge } from '../components/ui/Badge';
 import { Modal, ConfirmModal } from '../components/ui/Modal';
+import { SlidePanel, DetailSection, DetailGrid, DetailItem } from '../components/ui/SlidePanel';
 import { Tabs, TabPanel } from '../components/ui/Tabs';
 import { Input, Select, Switch, Textarea } from '../components/ui/Form';
 import { Dropdown } from '../components/ui/Dropdown';
@@ -53,8 +54,8 @@ export const Users: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [showDetailsModal, setShowDetailsModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
+  const [showDetailsPanel, setShowDetailsPanel] = useState(false);
+  const [showEditPanel, setShowEditPanel] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showPasswordResetModal, setShowPasswordResetModal] = useState(false);
   const [activeTab, setActiveTab] = useState('all');
@@ -126,7 +127,8 @@ export const Users: React.FC = () => {
     try {
       await api.put(`/admin/users/${selectedUser.id}`, editForm);
       showNotification('success', 'User Updated', 'User information has been updated successfully');
-      setShowEditModal(false);
+      setShowEditPanel(false);
+      setSelectedUser(null);
       fetchUsers();
     } catch (error) {
       showNotification('error', 'Failed to update user', 'Please try again');
@@ -285,7 +287,7 @@ export const Users: React.FC = () => {
           ),
           onClick: () => {
             setSelectedUser(user);
-            setShowDetailsModal(true);
+            setShowDetailsPanel(true);
           }
         },
         {
@@ -306,7 +308,7 @@ export const Users: React.FC = () => {
               isActive: user.isActive,
               role: user.role
             });
-            setShowEditModal(true);
+            setShowEditPanel(true);
           }
         },
         {
@@ -511,93 +513,21 @@ export const Users: React.FC = () => {
         </TabPanel>
       </Tabs>
 
-      {/* User Details Modal */}
-      <Modal
-        isOpen={showDetailsModal}
+      {/* User Details Slide Panel */}
+      <SlidePanel
+        isOpen={showDetailsPanel}
         onClose={() => {
-          setShowDetailsModal(false);
+          setShowDetailsPanel(false);
           setSelectedUser(null);
         }}
         title="User Details"
         size="lg"
-      >
-        {selectedUser && (
-          <div className="space-y-6">
-            <div className="flex items-start space-x-4">
-              <div className="flex-shrink-0 w-20 h-20 bg-primary-100 dark:bg-primary-900/20 rounded-full flex items-center justify-center">
-                <span className="text-2xl font-bold text-primary-600 dark:text-primary-400">
-                  {selectedUser.firstName[0]}{selectedUser.lastName[0]}
-                </span>
-              </div>
-              <div className="flex-1">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                  {selectedUser.firstName} {selectedUser.lastName}
-                </h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400">{selectedUser.email}</p>
-                <div className="mt-2 flex items-center space-x-2">
-                  <UserRoleBadge role={selectedUser.role} />
-                  <StatusBadge status={selectedUser.isActive ? 'active' : 'inactive'} />
-                  {selectedUser.emailVerified && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">
-                      Verified
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <InfoCard
-                title="Personal Information"
-                items={[
-                  { label: 'User ID', value: selectedUser.id },
-                  { label: 'Email', value: selectedUser.email },
-                  { label: 'Phone', value: selectedUser.phoneNumber || 'Not provided' },
-                  { label: 'Country', value: selectedUser.country || 'Not specified' },
-                  { label: 'Role', value: selectedUser.role.charAt(0).toUpperCase() + selectedUser.role.slice(1) }
-                ]}
-              />
-
-              <InfoCard
-                title="Account Information"
-                items={[
-                  { label: 'Status', value: selectedUser.isActive ? 'Active' : 'Inactive' },
-                  { label: 'Email Verified', value: selectedUser.emailVerified ? 'Yes' : 'No' },
-                  { label: 'Joined Date', value: new Date(selectedUser.createdAt).toLocaleDateString() },
-                  { label: 'Last Updated', value: new Date(selectedUser.updatedAt).toLocaleDateString() },
-                  { label: 'Last Login', value: selectedUser.lastLoginAt ? new Date(selectedUser.lastLoginAt).toLocaleDateString() : 'Never' }
-                ]}
-              />
-            </div>
-
-            {selectedUser.role === 'student' && selectedUser.studentProfile && (
-              <InfoCard
-                title="Student Information"
-                items={[
-                  { label: 'Preferred Language', value: selectedUser.studentProfile.preferredLanguage },
-                  { label: 'Total Courses', value: selectedUser.studentProfile.totalCourses },
-                  { label: 'Completed Courses', value: selectedUser.studentProfile.completedCourses },
-                  { label: 'Completion Rate', value: `${((selectedUser.studentProfile.completedCourses / selectedUser.studentProfile.totalCourses) * 100).toFixed(1)}%` }
-                ]}
-              />
-            )}
-
-            {selectedUser.role === 'tutor' && selectedUser.tutorProfile && (
-              <InfoCard
-                title="Tutor Information"
-                items={[
-                  { label: 'Approval Status', value: selectedUser.tutorProfile.isApproved ? 'Approved' : 'Pending' },
-                  { label: 'Total Courses', value: selectedUser.tutorProfile.totalCourses },
-                  { label: 'Total Students', value: selectedUser.tutorProfile.totalStudents },
-                  { label: 'Average Rating', value: `${selectedUser.tutorProfile.rating.toFixed(1)} / 5.0` }
-                ]}
-              />
-            )}
-
-            <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-dark-700">
+        footer={
+          selectedUser && (
+            <div className="flex justify-end space-x-3">
               <button
                 onClick={() => {
-                  setShowDetailsModal(false);
+                  setShowDetailsPanel(false);
                   setEditForm({
                     firstName: selectedUser.firstName,
                     lastName: selectedUser.lastName,
@@ -607,117 +537,347 @@ export const Users: React.FC = () => {
                     isActive: selectedUser.isActive,
                     role: selectedUser.role
                   });
-                  setShowEditModal(true);
+                  setShowEditPanel(true);
                 }}
-                className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+                className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors flex items-center space-x-2"
               >
-                Edit User
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+                <span>Edit User</span>
               </button>
               <button
                 onClick={() => {
-                  setShowDetailsModal(false);
+                  setShowDetailsPanel(false);
                   setShowPasswordResetModal(true);
                 }}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center space-x-2"
               >
-                Reset Password
-              </button>
-              <button
-                onClick={() => {
-                  setShowDetailsModal(false);
-                  setSelectedUser(null);
-                }}
-                className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
-              >
-                Close
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                </svg>
+                <span>Reset Password</span>
               </button>
             </div>
+          )
+        }
+      >
+        {selectedUser && (
+          <div className="space-y-6">
+            {/* User Header */}
+            <div className="flex items-start space-x-4 pb-6 border-b border-gray-200 dark:border-dark-700">
+              <div className="flex-shrink-0 w-24 h-24 bg-gradient-to-br from-primary-500 to-primary-600 rounded-2xl flex items-center justify-center shadow-lg">
+                <span className="text-3xl font-bold text-white">
+                  {selectedUser.firstName[0]}{selectedUser.lastName[0]}
+                </span>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
+                  {selectedUser.firstName} {selectedUser.lastName}
+                </h3>
+                <p className="text-gray-600 dark:text-gray-400 mt-1">{selectedUser.email}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <UserRoleBadge role={selectedUser.role} />
+                  <StatusBadge status={selectedUser.isActive ? 'active' : 'inactive'} />
+                  {selectedUser.emailVerified && (
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">
+                      <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      </svg>
+                      Verified
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Personal Information */}
+            <DetailSection
+              title="Personal Information"
+              icon={
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+              }
+            >
+              <DetailGrid>
+                <DetailItem label="User ID" value={<span className="font-mono text-xs">{selectedUser.id}</span>} />
+                <DetailItem label="Email Address" value={selectedUser.email} />
+                <DetailItem label="Phone Number" value={selectedUser.phoneNumber || <span className="text-gray-400">Not provided</span>} />
+                <DetailItem label="Country" value={selectedUser.country || <span className="text-gray-400">Not specified</span>} />
+              </DetailGrid>
+            </DetailSection>
+
+            {/* Account Information */}
+            <DetailSection
+              title="Account Information"
+              icon={
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+              }
+            >
+              <DetailGrid>
+                <DetailItem
+                  label="Account Status"
+                  value={
+                    <span className={`font-medium ${selectedUser.isActive ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                      {selectedUser.isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  }
+                />
+                <DetailItem
+                  label="Email Verified"
+                  value={
+                    <span className={`font-medium ${selectedUser.emailVerified ? 'text-green-600 dark:text-green-400' : 'text-yellow-600 dark:text-yellow-400'}`}>
+                      {selectedUser.emailVerified ? 'Yes' : 'No'}
+                    </span>
+                  }
+                />
+                <DetailItem label="Member Since" value={new Date(selectedUser.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })} />
+                <DetailItem label="Last Updated" value={new Date(selectedUser.updatedAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })} />
+                <DetailItem
+                  label="Last Login"
+                  value={selectedUser.lastLoginAt ? new Date(selectedUser.lastLoginAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : <span className="text-gray-400">Never logged in</span>}
+                  fullWidth
+                />
+              </DetailGrid>
+            </DetailSection>
+
+            {/* Student-specific Information */}
+            {selectedUser.role === 'student' && selectedUser.studentProfile && (
+              <DetailSection
+                title="Student Information"
+                icon={
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                  </svg>
+                }
+              >
+                <DetailGrid>
+                  <DetailItem label="Preferred Language" value={selectedUser.studentProfile.preferredLanguage} />
+                  <DetailItem label="Total Courses" value={selectedUser.studentProfile.totalCourses} />
+                  <DetailItem label="Completed Courses" value={selectedUser.studentProfile.completedCourses} />
+                  <DetailItem
+                    label="Completion Rate"
+                    value={
+                      <div className="flex items-center space-x-2">
+                        <div className="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                          <div
+                            className="bg-green-600 h-2 rounded-full"
+                            style={{ width: `${(selectedUser.studentProfile.completedCourses / selectedUser.studentProfile.totalCourses) * 100}%` }}
+                          />
+                        </div>
+                        <span className="text-sm font-medium">
+                          {((selectedUser.studentProfile.completedCourses / selectedUser.studentProfile.totalCourses) * 100).toFixed(1)}%
+                        </span>
+                      </div>
+                    }
+                  />
+                </DetailGrid>
+              </DetailSection>
+            )}
+
+            {/* Tutor-specific Information */}
+            {selectedUser.role === 'tutor' && selectedUser.tutorProfile && (
+              <DetailSection
+                title="Tutor Information"
+                icon={
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                  </svg>
+                }
+              >
+                <DetailGrid>
+                  <DetailItem
+                    label="Approval Status"
+                    value={
+                      <span className={`font-medium ${selectedUser.tutorProfile.isApproved ? 'text-green-600 dark:text-green-400' : 'text-yellow-600 dark:text-yellow-400'}`}>
+                        {selectedUser.tutorProfile.isApproved ? 'Approved' : 'Pending Approval'}
+                      </span>
+                    }
+                  />
+                  <DetailItem label="Total Courses" value={selectedUser.tutorProfile.totalCourses} />
+                  <DetailItem label="Total Students" value={selectedUser.tutorProfile.totalStudents} />
+                  <DetailItem
+                    label="Average Rating"
+                    value={
+                      <div className="flex items-center space-x-1">
+                        <span className="font-medium">{selectedUser.tutorProfile.rating.toFixed(1)}</span>
+                        <span className="text-gray-400">/</span>
+                        <span className="text-gray-600 dark:text-gray-400">5.0</span>
+                        <svg className="w-4 h-4 text-yellow-400 ml-1" fill="currentColor" viewBox="0 0 20 20">
+                          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                        </svg>
+                      </div>
+                    }
+                  />
+                </DetailGrid>
+              </DetailSection>
+            )}
           </div>
         )}
-      </Modal>
+      </SlidePanel>
 
-      {/* Edit User Modal */}
-      <Modal
-        isOpen={showEditModal}
+      {/* Edit User Slide Panel */}
+      <SlidePanel
+        isOpen={showEditPanel}
         onClose={() => {
-          setShowEditModal(false);
+          setShowEditPanel(false);
           setSelectedUser(null);
         }}
         title="Edit User"
-        size="md"
-      >
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <Input
-              label="First Name"
-              value={editForm.firstName}
-              onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
-              required
-            />
-            <Input
-              label="Last Name"
-              value={editForm.lastName}
-              onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
-              required
-            />
-          </div>
-
-          <Input
-            label="Email"
-            type="email"
-            value={editForm.email}
-            onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-            required
-          />
-
-          <Input
-            label="Phone Number"
-            value={editForm.phoneNumber}
-            onChange={(e) => setEditForm({ ...editForm, phoneNumber: e.target.value })}
-          />
-
-          <Input
-            label="Country"
-            value={editForm.country}
-            onChange={(e) => setEditForm({ ...editForm, country: e.target.value })}
-          />
-
-          <Select
-            label="Role"
-            value={editForm.role}
-            onChange={(e) => setEditForm({ ...editForm, role: e.target.value as any })}
-            options={[
-              { value: 'student', label: 'Student' },
-              { value: 'tutor', label: 'Tutor' },
-              { value: 'admin', label: 'Admin' }
-            ]}
-          />
-
-          <Switch
-            label="Account Active"
-            checked={editForm.isActive}
-            onChange={(checked) => setEditForm({ ...editForm, isActive: checked })}
-          />
-
-          <div className="flex justify-end space-x-3 pt-4">
-            <button
-              onClick={handleUpdateUser}
-              className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-            >
-              Save Changes
-            </button>
+        size="lg"
+        footer={
+          <div className="flex justify-end space-x-3">
             <button
               onClick={() => {
-                setShowEditModal(false);
+                setShowEditPanel(false);
                 setSelectedUser(null);
               }}
               className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
             >
               Cancel
             </button>
+            <button
+              onClick={handleUpdateUser}
+              className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+            >
+              Save Changes
+            </button>
           </div>
-        </div>
-      </Modal>
+        }
+      >
+        {selectedUser && (
+          <div className="space-y-6">
+            {/* User Header */}
+            <div className="flex items-start space-x-4 pb-6 border-b border-gray-200 dark:border-dark-700">
+              <div className="flex-shrink-0 w-20 h-20 bg-gradient-to-br from-primary-500 to-primary-600 rounded-2xl flex items-center justify-center shadow-lg">
+                <span className="text-2xl font-bold text-white">
+                  {selectedUser.firstName[0]}{selectedUser.lastName[0]}
+                </span>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white">
+                  {selectedUser.firstName} {selectedUser.lastName}
+                </h3>
+                <p className="text-gray-600 dark:text-gray-400 mt-1">{selectedUser.email}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <UserRoleBadge role={selectedUser.role} />
+                  <StatusBadge status={selectedUser.isActive ? 'active' : 'inactive'} />
+                </div>
+              </div>
+            </div>
+
+            {/* Edit Form */}
+            <DetailSection
+              title="Personal Information"
+              icon={
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+              }
+            >
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <Input
+                    label="First Name"
+                    value={editForm.firstName}
+                    onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
+                    required
+                  />
+                  <Input
+                    label="Last Name"
+                    value={editForm.lastName}
+                    onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
+                    required
+                  />
+                </div>
+
+                <Input
+                  label="Email"
+                  type="email"
+                  value={editForm.email}
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                  required
+                />
+
+                <Input
+                  label="Phone Number"
+                  value={editForm.phoneNumber}
+                  onChange={(e) => setEditForm({ ...editForm, phoneNumber: e.target.value })}
+                  placeholder="Enter phone number"
+                />
+
+                <Input
+                  label="Country"
+                  value={editForm.country}
+                  onChange={(e) => setEditForm({ ...editForm, country: e.target.value })}
+                  placeholder="Enter country"
+                />
+              </div>
+            </DetailSection>
+
+            <DetailSection
+              title="Account Settings"
+              icon={
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              }
+            >
+              <div className="space-y-4">
+                <Select
+                  label="Role"
+                  value={editForm.role}
+                  onChange={(e) => setEditForm({ ...editForm, role: e.target.value as any })}
+                  options={[
+                    { value: 'student', label: 'Student' },
+                    { value: 'tutor', label: 'Tutor' },
+                    { value: 'admin', label: 'Admin' }
+                  ]}
+                />
+
+                <div className="pt-2">
+                  <Switch
+                    label="Account Active"
+                    checked={editForm.isActive}
+                    onChange={(checked) => setEditForm({ ...editForm, isActive: checked })}
+                  />
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                    {editForm.isActive ? 'User can access their account' : 'User cannot access their account'}
+                  </p>
+                </div>
+              </div>
+            </DetailSection>
+
+            {/* Account Information (Read-only) */}
+            <DetailSection
+              title="Account Information"
+              icon={
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              }
+            >
+              <DetailGrid>
+                <DetailItem label="User ID" value={<span className="font-mono text-xs">{selectedUser.id}</span>} />
+                <DetailItem
+                  label="Email Verified"
+                  value={
+                    <span className={`font-medium ${selectedUser.emailVerified ? 'text-green-600 dark:text-green-400' : 'text-yellow-600 dark:text-yellow-400'}`}>
+                      {selectedUser.emailVerified ? 'Yes' : 'No'}
+                    </span>
+                  }
+                />
+                <DetailItem label="Member Since" value={new Date(selectedUser.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })} />
+                <DetailItem label="Last Updated" value={new Date(selectedUser.updatedAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })} />
+              </DetailGrid>
+            </DetailSection>
+          </div>
+        )}
+      </SlidePanel>
 
       {/* Password Reset Confirmation Modal */}
       <ConfirmModal

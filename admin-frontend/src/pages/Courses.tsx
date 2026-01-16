@@ -4,6 +4,7 @@ import { Card, InfoCard, StatCard } from '../components/ui/Card';
 import { Table } from '../components/ui/Table';
 import { StatusBadge, UserRoleBadge } from '../components/ui/Badge';
 import { Modal, ConfirmModal } from '../components/ui/Modal';
+import { SlidePanel, DetailSection, DetailGrid, DetailItem } from '../components/ui/SlidePanel';
 import { Tabs, TabPanel } from '../components/ui/Tabs';
 import { Input, Select, Switch, Textarea } from '../components/ui/Form';
 import { Dropdown } from '../components/ui/Dropdown';
@@ -68,8 +69,8 @@ export const Courses: React.FC = () => {
   const [stats, setStats] = useState<CourseStats | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [courseReviews, setCourseReviews] = useState<CourseReview[]>([]);
-  const [showDetailsModal, setShowDetailsModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
+  const [showDetailsPanel, setShowDetailsPanel] = useState(false);
+  const [showEditPanel, setShowEditPanel] = useState(false);
   const [showSuspendModal, setShowSuspendModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showReviewsModal, setShowReviewsModal] = useState(false);
@@ -229,7 +230,8 @@ export const Courses: React.FC = () => {
     try {
       await api.put(`/admin/courses/${selectedCourse.id}`, editForm);
       showNotification('success', 'Course Updated', 'Course information has been updated successfully');
-      setShowEditModal(false);
+      setShowEditPanel(false);
+      setSelectedCourse(null);
       fetchCourses();
     } catch (error) {
       showNotification('error', 'Failed to update course', 'Please try again');
@@ -302,7 +304,7 @@ export const Courses: React.FC = () => {
             <p className="text-sm text-gray-500 dark:text-gray-400">by {course.tutorName}</p>
             <div className="flex items-center mt-1">
               <span className="text-xs text-gray-500 dark:text-gray-400 mr-2">{course.category}</span>
-              <span className="text-xs px-2 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">{course.level}</span>
+              <span className="text-xs px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-white rounded">{course.level}</span>
             </div>
           </div>
         </div>
@@ -388,113 +390,143 @@ export const Courses: React.FC = () => {
     }
   ];
 
-  const renderActions = (course: Course) => (
-    <div className="flex items-center space-x-2">
-      <button
-        onClick={() => {
+  const renderActions = (course: Course) => {
+    const dropdownItems = [
+      {
+        label: 'View Details',
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+        ),
+        onClick: () => {
           setSelectedCourse(course);
-          setShowDetailsModal(true);
-        }}
-        className="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-        title="View Details"
-      >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-        </svg>
-      </button>
+          setShowDetailsPanel(true);
+        }
+      },
+      {
+        label: 'Edit Course',
+        icon: (
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+          </svg>
+        ),
+        onClick: () => {
+          setSelectedCourse(course);
+          setEditForm({
+            title: course.title,
+            description: course.description,
+            category: course.category,
+            level: course.level,
+            language: course.language,
+            price: course.price,
+            currency: course.currency,
+            status: course.status,
+            isFeatured: course.isFeatured
+          });
+          setShowEditPanel(true);
+        }
+      }
+    ];
 
-      {!course.isApproved && course.status === 'published' && (
-        <>
-          <button
-            onClick={() => handleApproveCourse(course)}
-            className="text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300"
-            title="Approve"
-          >
+    // Add approval actions if needed
+    if (!course.isApproved && course.status === 'published') {
+      dropdownItems.push(
+        {
+          label: 'Approve Course',
+          icon: (
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-          </button>
-          <button
-            onClick={() => {
-              const reason = prompt('Please provide a reason for rejection:');
-              if (reason) {
-                handleRejectCourse(course, reason);
-              }
-            }}
-            className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
-            title="Reject"
-          >
+          ),
+          onClick: () => handleApproveCourse(course)
+        },
+        {
+          label: 'Reject Course',
+          icon: (
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-          </button>
-        </>
-      )}
+          ),
+          onClick: () => {
+            const reason = prompt('Please provide a reason for rejection:');
+            if (reason) {
+              handleRejectCourse(course, reason);
+            }
+          }
+        }
+      );
+    }
 
-      <button
-        onClick={() => handleToggleFeatured(course)}
-        className={course.isFeatured ? "text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300" : "text-gray-400 hover:text-gray-500 dark:hover:text-gray-300"}
-        title={course.isFeatured ? "Remove from Featured" : "Add to Featured"}
-      >
+    // Add featured toggle
+    dropdownItems.push({
+      label: course.isFeatured ? 'Remove from Featured' : 'Add to Featured',
+      icon: (
         <svg className="w-5 h-5" fill={course.isFeatured ? "currentColor" : "none"} stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
         </svg>
-      </button>
+      ),
+      onClick: () => handleToggleFeatured(course)
+    });
 
-      <button
-        onClick={() => {
-          setSelectedCourse(course);
-          fetchCourseReviews(course.id);
-          setShowReviewsModal(true);
-        }}
-        className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
-        title="View Reviews"
-      >
+    // Add reviews
+    dropdownItems.push({
+      label: 'View Reviews',
+      icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
         </svg>
-      </button>
+      ),
+      onClick: () => {
+        setSelectedCourse(course);
+        fetchCourseReviews(course.id);
+        setShowReviewsModal(true);
+      }
+    });
 
-      {course.status !== 'suspended' ? (
-        <button
-          onClick={() => {
-            setSelectedCourse(course);
-            setShowSuspendModal(true);
-          }}
-          className="text-yellow-600 hover:text-yellow-700 dark:text-yellow-400 dark:hover:text-yellow-300"
-          title="Suspend"
-        >
+    // Add suspend/reactivate
+    if (course.status !== 'suspended') {
+      dropdownItems.push({
+        label: 'Suspend Course',
+        icon: (
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 15.636 5.636m12.728 12.728L5.636 5.636" />
           </svg>
-        </button>
-      ) : (
-        <button
-          onClick={() => handleReactivateCourse(course)}
-          className="text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300"
-          title="Reactivate"
-        >
+        ),
+        onClick: () => {
+          setSelectedCourse(course);
+          setShowSuspendModal(true);
+        }
+      });
+    } else {
+      dropdownItems.push({
+        label: 'Reactivate Course',
+        icon: (
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-        </button>
-      )}
+        ),
+        onClick: () => handleReactivateCourse(course)
+      });
+    }
 
-      <button
-        onClick={() => {
-          setSelectedCourse(course);
-          setShowDeleteModal(true);
-        }}
-        className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
-        title="Delete"
-      >
+    // Add delete
+    dropdownItems.push({
+      label: 'Delete Course',
+      icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
         </svg>
-      </button>
-    </div>
-  );
+      ),
+      onClick: () => {
+        setSelectedCourse(course);
+        setShowDeleteModal(true);
+      }
+    });
+
+    return <Dropdown items={dropdownItems} />;
+  };
 
   const tabs = [
     { id: 'all', label: 'All Courses', badge: stats?.totalCourses || 0 },
@@ -682,15 +714,69 @@ export const Courses: React.FC = () => {
         </TabPanel>
       </Tabs>
 
-      {/* Course Details Modal */}
-      <Modal
-        isOpen={showDetailsModal}
+      {/* Course Details Slide Panel */}
+      <SlidePanel
+        isOpen={showDetailsPanel}
         onClose={() => {
-          setShowDetailsModal(false);
+          setShowDetailsPanel(false);
           setSelectedCourse(null);
         }}
         title="Course Details"
         size="xl"
+        footer={
+          selectedCourse && (
+            <div className="flex justify-end space-x-3">
+              {!selectedCourse.isApproved && selectedCourse.status === 'published' && (
+                <>
+                  <button
+                    onClick={() => {
+                      handleApproveCourse(selectedCourse);
+                      setShowDetailsPanel(false);
+                    }}
+                    className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                  >
+                    Approve Course
+                  </button>
+                  <button
+                    onClick={() => {
+                      const reason = prompt('Please provide a reason for rejection:');
+                      if (reason) {
+                        handleRejectCourse(selectedCourse, reason);
+                        setShowDetailsPanel(false);
+                      }
+                    }}
+                    className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                  >
+                    Reject Course
+                  </button>
+                </>
+              )}
+              <button
+                onClick={() => {
+                  setShowDetailsPanel(false);
+                  setEditForm({
+                    title: selectedCourse.title,
+                    description: selectedCourse.description,
+                    category: selectedCourse.category,
+                    level: selectedCourse.level,
+                    language: selectedCourse.language,
+                    price: selectedCourse.price,
+                    currency: selectedCourse.currency,
+                    status: selectedCourse.status,
+                    isFeatured: selectedCourse.isFeatured
+                  });
+                  setShowEditPanel(true);
+                }}
+                className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors flex items-center space-x-2"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+                <span>Edit Course</span>
+              </button>
+            </div>
+          )
+        }
       >
         {selectedCourse && (
           <div className="space-y-6">
@@ -777,75 +863,38 @@ export const Courses: React.FC = () => {
               />
             </div>
 
-            <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-dark-700">
-              {!selectedCourse.isApproved && selectedCourse.status === 'published' && (
-                <>
-                  <button
-                    onClick={() => {
-                      handleApproveCourse(selectedCourse);
-                      setShowDetailsModal(false);
-                    }}
-                    className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                  >
-                    Approve Course
-                  </button>
-                  <button
-                    onClick={() => {
-                      const reason = prompt('Please provide a reason for rejection:');
-                      if (reason) {
-                        handleRejectCourse(selectedCourse, reason);
-                        setShowDetailsModal(false);
-                      }
-                    }}
-                    className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                  >
-                    Reject Course
-                  </button>
-                </>
-              )}
-              <button
-                onClick={() => {
-                  setShowDetailsModal(false);
-                  setEditForm({
-                    title: selectedCourse.title,
-                    description: selectedCourse.description,
-                    category: selectedCourse.category,
-                    level: selectedCourse.level,
-                    language: selectedCourse.language,
-                    price: selectedCourse.price,
-                    currency: selectedCourse.currency,
-                    status: selectedCourse.status,
-                    isFeatured: selectedCourse.isFeatured
-                  });
-                  setShowEditModal(true);
-                }}
-                className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-              >
-                Edit Course
-              </button>
-              <button
-                onClick={() => {
-                  setShowDetailsModal(false);
-                  setSelectedCourse(null);
-                }}
-                className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
-              >
-                Close
-              </button>
-            </div>
           </div>
         )}
-      </Modal>
+      </SlidePanel>
 
-      {/* Edit Course Modal */}
-      <Modal
-        isOpen={showEditModal}
+      {/* Edit Course Slide Panel */}
+      <SlidePanel
+        isOpen={showEditPanel}
         onClose={() => {
-          setShowEditModal(false);
+          setShowEditPanel(false);
           setSelectedCourse(null);
         }}
         title="Edit Course"
         size="lg"
+        footer={
+          <div className="flex justify-end space-x-3">
+            <button
+              onClick={() => {
+                setShowEditPanel(false);
+                setSelectedCourse(null);
+              }}
+              className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleUpdateCourse}
+              className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+            >
+              Save Changes
+            </button>
+          </div>
+        }
       >
         <div className="space-y-4">
           <Input
@@ -937,26 +986,8 @@ export const Courses: React.FC = () => {
             checked={editForm.isFeatured}
             onChange={(checked) => setEditForm({ ...editForm, isFeatured: checked })}
           />
-
-          <div className="flex justify-end space-x-3 pt-4">
-            <button
-              onClick={handleUpdateCourse}
-              className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-            >
-              Save Changes
-            </button>
-            <button
-              onClick={() => {
-                setShowEditModal(false);
-                setSelectedCourse(null);
-              }}
-              className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
-            >
-              Cancel
-            </button>
-          </div>
         </div>
-      </Modal>
+      </SlidePanel>
 
       {/* Suspend Course Modal */}
       <Modal

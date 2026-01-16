@@ -36,13 +36,13 @@ export const Dropdown: React.FC<DropdownProps> = ({ items, align = 'right' }) =>
   const getVariantClasses = (variant?: string) => {
     switch (variant) {
       case 'danger':
-        return 'text-red-600 hover:bg-red-50';
+        return 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20';
       case 'success':
-        return 'text-green-600 hover:bg-green-50';
+        return 'text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20';
       case 'warning':
-        return 'text-yellow-600 hover:bg-yellow-50';
+        return 'text-yellow-600 dark:text-yellow-400 hover:bg-yellow-50 dark:hover:bg-yellow-900/20';
       default:
-        return 'text-gray-700 hover:bg-gray-50';
+        return 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700';
     }
   };
 
@@ -50,7 +50,7 @@ export const Dropdown: React.FC<DropdownProps> = ({ items, align = 'right' }) =>
     <div className="relative inline-block text-left" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="inline-flex items-center justify-center w-8 h-8 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+        className="inline-flex items-center justify-center w-8 h-8 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
         aria-label="Actions menu"
       >
         <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
@@ -60,7 +60,7 @@ export const Dropdown: React.FC<DropdownProps> = ({ items, align = 'right' }) =>
 
       {isOpen && (
         <div
-          className={`absolute z-50 mt-2 w-56 rounded-lg bg-white shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none ${
+          className={`absolute z-50 mt-2 w-56 rounded-lg bg-white dark:bg-dark-800 shadow-lg ring-1 ring-black dark:ring-gray-700 ring-opacity-5 dark:ring-opacity-100 focus:outline-none ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >

@@ -55,9 +55,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       }));
 
       // Track progress
-      let progressInterval: NodeJS.Timeout;
+      let progressInterval: number | undefined;
       player.on('play', () => {
-        progressInterval = setInterval(() => {
+        progressInterval = window.setInterval(() => {
           if (onProgress && player) {
             const currentTime = player.currentTime() || 0;
             const duration = player.duration() || 0;
